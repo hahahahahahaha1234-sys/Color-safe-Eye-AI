@@ -421,6 +421,7 @@
       analysis: ["analysis"],
       report: ["report"],
       history: ["history"],
+      account: ["account"],
       feedback: ["feedback"],
       health: ["health"],
       research: ["research", "scenarios", "future", "competition", "swot"],
@@ -428,7 +429,7 @@
     };
     const labels = {
       home: "首頁", guide: "使用說明", analysis: "影像紀錄", report: "分析報告",
-      history: "歷史紀錄", feedback: "使用體驗回饋", health: "健康資訊", research: "研究專題", about: "關於我們"
+      history: "歷史紀錄", account: "登入／帳號", feedback: "使用體驗回饋", health: "健康資訊", research: "研究專題", about: "關於我們"
     };
     Object.entries(pages).forEach(([key, ids]) => {
       const panel = document.createElement("div");
