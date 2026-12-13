@@ -3,12 +3,16 @@
   let stream = null;
   let currentImageData = null;
   let currentSource = "";
+  let faceMesh = null;
+  let trackingFrame = null;
+  let lastFrameTime = -1;
 
   function setStatus(message) { $("analysis-status").textContent = message; }
   function showPreview(src) {
     $("image-preview").src = src;
     $("image-preview").hidden = false;
     $("camera-video").hidden = true;
+    clearEyeOverlay();
     $("camera-placeholder").hidden = true;
     $("analyze-image").disabled = false;
   }
@@ -20,10 +24,116 @@
     $("image-upload").value = "";
     setStatus("尚未選擇影像。");
   }
+  function clearEyeOverlay() {
+    const canvas = $("eye-overlay");
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.hidden = true;
+    }
+    const badge = $("eye-tracking-status");
+    if (badge) badge.hidden = true;
+  }
+
+  function drawEyeLandmarks(results) {
+    const video = $("camera-video");
+    const canvas = $("eye-overlay");
+    const badge = $("eye-tracking-status");
+    if (!canvas || !video.videoWidth || !video.videoHeight) return;
+    const rect = $("camera-frame").getBoundingClientRect();
+    const width = Math.max(1, Math.round(rect.width * devicePixelRatio));
+    const height = Math.max(1, Math.round(rect.height * devicePixelRatio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, width, height);
+    canvas.hidden = false;
+    badge.hidden = false;
+    const faces = results.multiFaceLandmarks || [];
+    if (!faces.length) {
+      badge.textContent = "尚未定位眼睛｜請正面面向鏡頭";
+      return;
+    }
+    const points = faces[0];
+    const scaleX = width, scaleY = height;
+    const eyeContours = [
+      [33,160,158,157,173,133,155,154,153,145,144,163,7],
+      [362,385,387,386,398,263,382,381,380,374,373,390,249]
+    ];
+    ctx.lineWidth = Math.max(2, 2.2 * devicePixelRatio);
+    ctx.strokeStyle = "#36d6b0";
+    ctx.fillStyle = "rgba(54,214,176,.10)";
+    eyeContours.forEach(indices => {
+      ctx.beginPath();
+      indices.forEach((index, i) => {
+        const p = points[index];
+        if (!p) return;
+        const x = p.x * scaleX, y = p.y * scaleY;
+        if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+    [468,473].forEach(index => {
+      const p = points[index];
+      if (!p) return;
+      ctx.beginPath();
+      ctx.arc(p.x * scaleX, p.y * scaleY, 5 * devicePixelRatio, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffca55";
+      ctx.fill();
+      ctx.lineWidth = 2 * devicePixelRatio;
+      ctx.strokeStyle = "#173b5e";
+      ctx.stroke();
+    });
+    badge.textContent = "眼部輪廓已定位";
+  }
+
+  async function ensureFaceMesh() {
+    if (faceMesh) return faceMesh;
+    if (typeof window.FaceMesh !== "function") throw new Error("眼部定位模型尚未載入，請確認網路連線後重新整理");
+    faceMesh = new window.FaceMesh({ locateFile: file => "https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/" + file });
+    faceMesh.setOptions({
+      maxNumFaces: 1,
+      refineLandmarks: true,
+      minDetectionConfidence: 0.55,
+      minTrackingConfidence: 0.55
+    });
+    faceMesh.onResults(drawEyeLandmarks);
+    return faceMesh;
+  }
+
+  function runEyeTracking() {
+    const video = $("camera-video");
+    const tick = async () => {
+      if (!stream || video.paused || video.ended) return;
+      if (video.readyState >= 2 && video.currentTime !== lastFrameTime) {
+        lastFrameTime = video.currentTime;
+        try {
+          const model = await ensureFaceMesh();
+          await model.send({ image: video });
+        } catch (error) {
+          const badge = $("eye-tracking-status");
+          badge.hidden = false;
+          badge.textContent = "眼部定位未啟用｜" + (error.message || "模型載入失敗");
+        }
+      }
+      if (stream) trackingFrame = requestAnimationFrame(tick);
+    };
+    if (trackingFrame) cancelAnimationFrame(trackingFrame);
+    trackingFrame = requestAnimationFrame(tick);
+  }
+
   async function stopCamera() {
+    if (trackingFrame) cancelAnimationFrame(trackingFrame);
+    trackingFrame = null;
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
+    $("camera-video").pause();
     $("camera-video").srcObject = null;
+    clearEyeOverlay();
     $("start-camera").disabled = false;
     $("take-photo").disabled = true;
     $("stop-camera").disabled = true;
@@ -34,20 +144,27 @@
     }
     try {
       await stopCamera();
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-      $("camera-video").srcObject = stream;
-      $("camera-video").hidden = false;
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 960 } }
+      });
+      const video = $("camera-video");
+      video.srcObject = stream;
+      video.hidden = false;
       $("image-preview").hidden = true;
       $("camera-placeholder").hidden = true;
       $("start-camera").disabled = true;
       $("take-photo").disabled = false;
       $("stop-camera").disabled = false;
-      setStatus("相機已啟用。請平視鏡頭並確認眼睛與校色貼紙清楚入鏡。");
+      await video.play();
+      setStatus("相機已啟用。請正面面向鏡頭，系統會嘗試即時標示雙眼輪廓與虹膜位置。");
+      runEyeTracking();
     } catch (error) {
-      setStatus("無法開啟相機：" + (error.message || "請確認瀏覽器相機權限。"));
+      await stopCamera();
+      setStatus("無法開啟相機：" + (error.message || "請確認瀏覽器相機權限，並使用 HTTPS 網址。"));
     }
   }
-  async function takePhoto() {
+    async function takePhoto() {
     const video = $("camera-video");
     if (!video.videoWidth) { setStatus("相機畫面尚未準備完成，請稍候。"); return; }
     const canvas = $("capture-canvas");
