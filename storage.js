@@ -76,6 +76,11 @@
     if (error) throw error;
     return data;
   }
+  async function signInGoogle() {
+    const {data,error}=await getClient().auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+    if(error)throw error;
+    return data;
+  }
   async function signOut() {
     const { error } = await getClient().auth.signOut();
     if (error) throw error;
@@ -94,5 +99,5 @@
   function isConfigured() {
     return Boolean(window.supabase && window.COLORSAFE_SUPABASE_URL && window.COLORSAFE_SUPABASE_ANON_KEY);
   }
-  window.ColorSafeStorage = { addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signOut, onAuthStateChange, isConfigured };
+  window.ColorSafeStorage = { addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
 })();
