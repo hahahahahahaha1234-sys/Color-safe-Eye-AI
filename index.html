@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7fbfa">
+  <meta name="description" content="ColorSafe EYE-AI 眼部影像特徵量化與個人影像紀錄">
+  <title>ColorSafe EYE-AI｜眼部影像紀錄</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script src="assets/js/content.js" defer></script>
+  <script src="assets/js/storage.js" defer></script>
+  <script src="assets/js/analysis.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至主要內容</a>
+
+  <!-- 首次進入網站必須閱讀並同意 -->
+  <section id="consent-screen" class="consent-screen" aria-labelledby="consent-title">
+    <div class="consent-card">
+      <div class="brand-mark" aria-hidden="true">◉</div>
+      <p class="eyebrow">COLORSAFE EYE-AI</p>
+      <h1 id="consent-title">使用前請先閱讀</h1>
+      <p class="lead">本網站提供眼部影像特徵量化與個人影像紀錄，不提供醫療診斷、疾病篩檢或風險評估。</p>
+
+      <div class="legal-panel">
+        <h2>一、隱私權與資料使用說明</h2>
+        <ul>
+          <li>相機僅在你按下拍攝功能並授權後啟用；你也可以改用上傳照片。</li>
+          <li>本示範版本的影像與歷史紀錄儲存在目前使用的瀏覽器本機，不會由本網站主動上傳雲端。</li>
+          <li>清除瀏覽器網站資料、使用無痕模式或更換裝置，可能造成本機紀錄無法讀取。</li>
+          <li>搜尋附近眼科診所時，只有在你主動點選地圖功能後，才會開啟 Google Maps；位置權限由瀏覽器及地圖服務另行處理。</li>
+          <li>請勿上傳可識別他人身分的照片，未經本人同意不得拍攝或保存他人影像。</li>
+          <li>本網站目前為展示與研究原型，尚未完成完整資安、臨床及量測效度驗證。</li>
+        </ul>
+        <h2>二、醫療免責聲明</h2>
+        <p>本系統僅供教育展示、眼部影像特徵量化及個人影像紀錄參考，不能取代眼科醫師診察，也不能用來診斷、排除或篩檢任何疾病。影像顏色可能受到手機型號、環境光線、曝光、反光、拍攝角度及校色狀態影響。若有眼部不適、視力改變或健康疑慮，請尋求眼科專業評估；如症狀突然或嚴重，請儘速就醫。</p>
+        <h2>三、使用者確認</h2>
+        <p>我已閱讀上述說明，了解本網站的用途、限制及本機資料保存方式，並確認僅使用本人或已取得同意的影像。</p>
+      </div>
+
+      <label class="check-row">
+        <input id="consent-check" type="checkbox">
+        <span>我已閱讀並同意隱私權與醫療免責說明。</span>
+      </label>
+      <button id="enter-site" class="btn btn-primary btn-large" disabled>同意並進入網站</button>
+      <p class="small muted">若不同意，請關閉此頁面。</p>
+    </div>
+  </section>
+
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="ColorSafe EYE-AI 首頁">
+      <span class="brand-mark">◉</span>
+      <span><strong>ColorSafe EYE-AI</strong><small>眼部影像特徵量化與紀錄</small></span>
+    </a>
+    <button id="menu-toggle" class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false">☰</button>
+    <nav id="main-nav" class="main-nav" aria-label="主要導覽">
+      <a href="#home" class="nav-link active">首頁</a>
+      <a href="#analysis" class="nav-link">影像分析</a>
+      <a href="#report" class="nav-link">分析報告</a>
+      <a href="#history" class="nav-link">歷史紀錄</a>
+      <a href="#health" class="nav-link">健康資訊</a>
+      <a href="#research" class="nav-link">研究與技術</a>
+      <a href="#about" class="nav-link">關於我們</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="home" class="page-section hero-section">
+      <div class="hero-copy">
+        <p class="eyebrow">SMARTPHONE-BASED OCULAR IMAGE RECORD</p>
+        <h1>讓眼部影像紀錄<br><span>更簡單、更有依據</span></h1>
+        <p class="lead">透過手機、微型 RGBW 校色貼紙與瀏覽器影像處理，建立可回顧的眼部影像紀錄。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#analysis">開始影像紀錄</a>
+          <a class="btn btn-outline" href="#how-it-works">了解使用流程</a>
+        </div>
+        <p class="notice-line">本系統不是醫療診斷、疾病篩檢或風險評估工具。</p>
+      </div>
+      <div class="hero-visual" aria-label="RGBW 校色概念示意">
+        <div class="eye-illustration">
+          <div class="eye-outline"><div class="iris"><span></span></div></div>
+          <div class="scan-corner c1"></div><div class="scan-corner c2"></div>
+          <div class="scan-corner c3"></div><div class="scan-corner c4"></div>
+        </div>
+        <div class="color-chip"><i></i><i></i><i></i><i></i></div>
+        <p>RGBW 參考色塊｜影像校色概念</p>
+      </div>
+    </section>
+
+    <section class="page-section intro-strip">
+      <div><strong>低設備門檻</strong><span>使用既有智慧型手機</span></div>
+      <div><strong>免下載 App</strong><span>透過瀏覽器開啟</span></div>
+      <div><strong>本機紀錄</strong><span>示範版本資料留在本機</span></div>
+    </section>
+
+    <section class="page-section" id="why">
+      <div class="section-heading">
+        <p class="eyebrow">WHY / PROBLEM / SOLUTION</p>
+        <h2>動機、遇到的問題與解決方案</h2>
+        <p>眼部不適是許多人都會遇到的問題，但一般人不一定能判斷何時需要就醫；高齡者與偏鄉居民也可能面臨交通距離、醫療資源及定期追蹤上的限制。</p>
+      </div>
+      <div class="three-grid">
+        <article class="info-card"><span class="number">01</span><h3>WHY｜照護需求</h3><p>高齡者、行動不便者與偏鄉居民不易定期就醫，日常眼部外觀也缺乏一致的紀錄方式。</p></article>
+        <article class="info-card"><span class="number">02</span><h3>PROBLEM｜手機影像色偏</h3><p>環境光源色溫與相機自動白平衡（AWB）會造成色彩差異，影響不同時間或裝置影像的比較。</p></article>
+        <article class="info-card"><span class="number">03</span><h3>SOLUTION｜微型智慧校色貼紙</h3><p>以 RGBW 參考色塊作為影像校色參考，嘗試降低色偏，提升影像紀錄的一致性。</p></article>
+      </div>
+      <div class="goal-banner"><strong>PROJECT GOAL</strong><p>讓使用者以低成本、免下載的方式，在日常生活中建立可量化、可回顧的眼部影像紀錄。</p></div>
+      <p class="caution-text">校色效果仍須依實際辨識、校正演算法與跨裝置驗證結果判定；未完成校色的影像必須清楚標示。</p>
+    </section>
+
+    <section id="how-it-works" class="page-section soft-section">
+      <div class="section-heading"><p class="eyebrow">USER JOURNEY</p><h2>使用者操作流程</h2><p>依照下列步驟建立影像紀錄。帳號功能在此版本以本機示範方式呈現。</p></div>
+      <div class="steps-grid">
+        <article><b>1</b><h3>登入／建立本機帳號（選擇性）</h3><p>可建立本機帳號，以便在同一瀏覽器中管理紀錄。</p></article>
+        <article><b>2</b><h3>貼上校色貼紙</h3><p>將 RGBW 校色貼紙貼於眼睛下方顴骨處，避免遮住眼睛。</p></article>
+        <article><b>3</b><h3>手機拍攝或上傳</h3><p>平視鏡頭，讓眼睛與貼紙清楚入鏡；也可選擇 JPG、PNG 或 WEBP 圖片。</p></article>
+        <article><b>4</b><h3>影像定位與品質檢查</h3><p>依系統實際支援情況檢查眼部定位、影像清晰度與校色狀態。</p></article>
+        <article><b>5</b><h3>查看影像特徵</h3><p>僅呈現程式確實取得且有效的 ROI 與量測數據。</p></article>
+        <article><b>6</b><h3>查看健康提醒</h3><p>閱讀拍攝限制與就醫提醒；本系統不提供疾病判讀。</p></article>
+        <article><b>7</b><h3>尋找眼科診所</h3><p>可自行開啟 Google Maps 搜尋附近眼科診所。</p></article>
+        <article><b>8</b><h3>保存與回顧紀錄</h3><p>將影像及紀錄保存於目前瀏覽器的本機儲存空間。</p></article>
+      </div>
+    </section>
+
+    <section id="analysis" class="page-section">
+      <div class="section-heading"><p class="eyebrow">IMAGE CAPTURE</p><h2>眼部影像紀錄</h2><p>請在光線均勻、影像清晰的環境下拍攝。若使用校色貼紙，請確認色塊完整入鏡。</p></div>
+      <div class="analysis-layout">
+        <div class="panel">
+          <h3>影像輸入</h3>
+          <div class="camera-frame"><video id="camera-video" autoplay playsinline muted hidden></video><img id="image-preview" alt="上傳或拍攝的眼部影像預覽" hidden><span id="camera-placeholder">相機畫面將顯示於此</span></div>
+          <div class="button-row">
+            <button id="start-camera" class="btn btn-primary">開啟相機</button>
+            <button id="take-photo" class="btn btn-outline" disabled>拍攝照片</button>
+            <button id="stop-camera" class="btn btn-light" disabled>關閉相機</button>
+          </div>
+          <label class="upload-label" for="image-upload">或選擇既有照片（JPG／PNG／WEBP，8 MB 內）</label>
+          <input id="image-upload" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="button-row">
+            <button id="analyze-image" class="btn btn-primary" disabled>檢查影像並建立紀錄</button>
+            <button id="clear-image" class="btn btn-light">清除影像</button>
+          </div>
+          <p id="analysis-status" class="status-message" role="status">尚未選擇影像。</p>
+        </div>
+        <aside class="panel guidance-panel">
+          <h3>拍攝提醒</h3>
+          <ul>
+            <li>保持眼睛自然張開，避免刻意拉扯眼皮。</li>
+            <li>避免強烈背光、過曝與明顯反光。</li>
+            <li>校色貼紙須完整出現在照片中。</li>
+            <li>左右眼應分別定位與計算，不可共用同一組 ROI。</li>
+            <li>如未辨識貼紙，紀錄必須標示「未完成校色」。</li>
+          </ul>
+          <div class="mini-alert"><strong>重要</strong><p>目前提供的是影像輸入與紀錄原型。未整合並驗證眼部 ROI 模型前，不會產生虛構的眼部量測值。</p></div>
+        </aside>
+      </div>
+      <canvas id="capture-canvas" hidden></canvas>
+    </section>
+
+    <section id="report" class="page-section soft-section">
+      <div class="section-heading"><p class="eyebrow">OCULAR IMAGE ANALYSIS REPORT</p><h2>眼部影像分析報告</h2><p>分析結果以影像特徵量化與資料有效性為核心，不轉換成疾病診斷或風險分級。</p></div>
+      <div class="report-meta panel">
+        <div><span>紀錄時間</span><strong id="report-time">尚無紀錄</strong></div>
+        <div><span>影像品質</span><strong id="quality-status">尚未檢查</strong></div>
+        <div><span>校色狀態</span><strong id="calibration-status">尚未確認</strong></div>
+      </div>
+      <h3 class="subheading">01｜影像品質檢查</h3>
+      <div class="four-grid">
+        <div class="metric-card"><span>雙眼定位</span><strong id="eye-location">尚未取得</strong><small>左右眼應獨立定位</small></div>
+        <div class="metric-card"><span>影像清晰度</span><strong id="image-clarity">尚未取得</strong><small>需有實際品質檢查結果</small></div>
+        <div class="metric-card"><span>RGBW 貼紙辨識</span><strong id="sticker-status">尚未確認</strong><small>未辨識時不可視為已校色</small></div>
+        <div class="metric-card"><span>拍攝條件</span><strong id="capture-condition">尚未取得</strong><small>光線、曝光及反光</small></div>
+      </div>
+      <h3 class="subheading">02｜眼部影像特徵分析</h3>
+      <div class="four-grid">
+        <div class="metric-card"><span>鞏膜黃色特徵</span><strong id="sclera-yellow">尚未取得有效量測值</strong><small>鞏膜 ROI｜CIELAB b*</small></div>
+        <div class="metric-card"><span>鞏膜紅色特徵</span><strong id="sclera-red">尚未取得有效量測值</strong><small>鞏膜 ROI｜CIELAB a*／紅色像素比例</small></div>
+        <div class="metric-card"><span>瞳孔區域亮度</span><strong id="pupil-brightness">尚未取得有效量測值</strong><small>瞳孔 ROI｜平均亮度／L*</small></div>
+        <div class="metric-card"><span>虹膜周邊色彩特徵</span><strong id="iris-color">尚未取得有效量測值</strong><small>虹膜 ROI｜RGB／CIELAB 分布</small></div>
+      </div>
+      <h3 class="subheading">03｜左右眼數據比較</h3>
+      <div class="panel"><p id="side-comparison">尚未取得左右眼有效 ROI 數據。取得資料後，應分別顯示左右眼的實際量測值、ROI、色彩空間及單位／量綱。</p></div>
+      <h3 class="subheading">04｜歷史影像比較</h3>
+      <div class="panel"><p>歷史比較應同時標示拍攝日期、裝置、拍攝條件、校色狀態及演算法版本。只有拍攝與校色條件相容時，才適合進行數值趨勢比較。</p><a href="#history" class="text-link">前往歷史紀錄 →</a></div>
+      <h3 class="subheading">05｜健康提醒與限制</h3>
+      <div class="notice-card"><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
+    </section>
+
+    <section id="history" class="page-section">
+      <div class="section-heading"><p class="eyebrow">LOCAL IMAGE RECORDS</p><h2>歷史紀錄</h2><p>紀錄保存在目前瀏覽器本機。請勿在共用裝置上保存敏感影像。</p></div>
+      <div class="button-row"><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除所有本機紀錄</button></div>
+      <div id="history-list" class="history-grid"><p class="empty-state">目前尚無影像紀錄。</p></div>
+    </section>
+
+    <section id="health" class="page-section soft-section">
+      <div class="section-heading"><p class="eyebrow">HEALTH INFORMATION</p><h2>健康資訊與就醫提醒</h2><p>本區提供一般衛教方向，不能依照片自行判定疾病。</p></div>
+      <div class="three-grid">
+        <article class="info-card"><h3>眼睛不適</h3><p>若出現持續疼痛、明顯紅腫、分泌物、畏光或視力變化，建議尋求眼科專業評估。</p></article>
+        <article class="info-card"><h3>影像顏色限制</h3><p>照片顏色不等於組織真實顏色；光源色溫、自動白平衡、曝光、反光及螢幕顯示都可能造成差異。</p></article>
+        <article class="info-card"><h3>拍攝與紀錄</h3><p>若要比較不同日期影像，應盡量維持相近光線、距離、角度、裝置及校色條件。</p></article>
+      </div>
+      <div class="notice-card"><strong>何時應就醫？</strong><p>本網站不能判斷是否需要就醫。若你有眼部不適或健康疑慮，請直接諮詢眼科醫療人員；若突然視力下降、劇烈疼痛或有急性外傷，請儘速就醫。</p></div>
+      <a class="btn btn-primary" href="https://www.google.com/maps/search/眼科診所/" target="_blank" rel="noopener">在 Google Maps 搜尋附近眼科診所</a>
+    </section>
+
+    <section id="research" class="page-section">
+      <div class="section-heading"><p class="eyebrow">PROJECT / TECHNOLOGY</p><h2>研究與技術</h2><p>以下整理專案簡報中的系統構想、技術架構與研究資料。實際功能仍以目前程式已完成並通過測試的部分為準。</p></div>
+
+      <div class="content-block">
+        <h3>一、計畫可行性</h3>
+        <div class="three-grid">
+          <article class="info-card"><h4>技術可行性</h4><p>規劃使用 MediaPipe、Canvas API、CIELAB 色彩量測及本機端影像處理。</p></article>
+          <article class="info-card"><h4>成本可行性</h4><p>利用既有智慧型手機，微型校色貼紙單張量產成本以低於 NT$1 為目標，仍須實際估算驗證。</p></article>
+          <article class="info-card"><h4>操作可行性</h4><p>免下載網頁設計，規劃相機拍攝、圖片輸入及操作引導。</p></article>
+          <article class="info-card"><h4>資安可行性</h4><p>規劃以 IndexedDB 本機儲存資料，帳號密碼可使用 PBKDF2 衍生雜湊；本原型尚未完成正式資安稽核。</p></article>
+          <article class="info-card"><h4>研究可行性</h4><p>使用公開眼科影像資料集，進行資料品質管理與模型開發；資料來源與授權需逐一確認。</p></article>
+          <article class="info-card"><h4>推廣可行性</h4><p>以居家、高齡照護及偏鄉社區為可能應用情境，仍需場域測試與專業評估。</p></article>
+        </div>
+        <p class="caution-text">簡報中的貼紙低於 NT$1、零額外 App 安裝等為計畫目標或設計主張，不代表已完成量產或正式驗證。</p>
+      </div>
+
+      <div class="content-block">
+        <h3>二、網頁系統架構</h3>
+        <div class="architecture-list">
+          <article><b>01｜使用者介面</b><p>前端規劃使用 HTML5、CSS3 與 JavaScript，透過瀏覽器原生 API 及 HTML5 Canvas API 進行影像顯示、裁切、縮放與像素讀取。</p></article>
+          <article><b>02｜AI 模型與瀏覽器運算</b><p>簡報規劃先訓練模型，再將模型轉為瀏覽器可使用的格式，並利用 WebGL 等技術進行本機端推論。此版本未內建經驗證的疾病分類模型。</p></article>
+          <article><b>03｜IndexedDB 本機儲存</b><p>規劃保存帳號、影像與歷史紀錄。資料保存範圍與清除方式應向使用者清楚說明。</p></article>
+          <article><b>04｜部署與 HTTPS</b><p>可使用 GitHub 搭配 Render 部署；相機功能通常需要 HTTPS 或 localhost 安全環境。</p></article>
+        </div>
+      </div>
+
+      <div class="content-block">
+        <h3>三、影像分析流程與色彩空間</h3>
+        <ol class="numbered-list">
+          <li><b>拍照：</b>規劃使用 getUserMedia() 開啟相機，以 video 顯示即時畫面；無相機權限時可上傳 JPG、PNG、WEBP 圖片（簡報設定 8 MB 內）。</li>
+          <li><b>影像處理：</b>createImageBitmap() 將影像轉成位圖，再透過 Canvas 進行裁切、預覽、貼圖及像素量測。</li>
+          <li><b>眼部定位：</b>規劃使用 MediaPipe Face Mesh／虹膜定位資訊，在瀏覽器內定位眼部輪廓與虹膜，並換算影片比例及 letterboxing 座標。</li>
+          <li><b>ROI 擷取：</b>分別取得鞏膜、虹膜周邊及瞳孔區域；必須檢查區域邊界、遮蔽及反光排除情形。</li>
+          <li><b>校色參考：</b>RGBW 貼紙白色色塊可作為簡易白平衡參考；只有確認貼紙辨識與校色成功，才可標示已校色。</li>
+        </ol>
+        <div class="three-grid">
+          <article class="info-card"><h4>RGB</h4><p>紅、綠、藍三色通道數值。</p></article>
+          <article class="info-card"><h4>HSV</h4><p>色相、飽和度與明度。</p></article>
+          <article class="info-card"><h4>CIELAB</h4><p>L* 表示明度；a* 表示綠至紅的色彩方向；b* 表示藍至黃的色彩方向。這些是色彩描述數值，不是疾病指標。</p></article>
+        </div>
+      </div>
+
+      <div class="content-block">
+        <h3>四、資料庫與資料集</h3>
+        <p>簡報說明目前以網路公開眼科影像資料集為研究來源。由於研究尚未通過人體研究倫理審查（IRB），不得自行拍攝受試者眼睛影像作為模型訓練資料。未來若完成倫理審查並與醫療機構合作，才可依核准程序蒐集資料。</p>
+        <div class="three-grid">
+          <article class="info-card"><h4>Eye Conjunctiva Segmentation</h4><p>規劃用於訓練模型辨識結膜（眼白）區域。</p></article>
+          <article class="info-card"><h4>SBVPI</h4><p>簡報列為眼白、虹膜與瞳孔分割相關資料集。</p></article>
+          <article class="info-card"><h4>EyeHealer</h4><p>簡報列為眼部異常辨識研究資料來源。</p></article>
+        </div>
+        <div class="flow-line"><span>蒐集公開資料集</span><b>→</b><span>資料檢查</span><b>→</b><span>模型訓練</span><b>→</b><span>瀏覽器整合</span></div>
+        <p>資料檢查包含重複影像、患者分組、格式統一與標籤品質確認。資料集名稱、版本、授權及實際欄位應在研究使用前再次核對。</p>
+      </div>
+
+      <div class="content-block">
+        <h3>五、網站延伸功能規劃</h3>
+        <div class="two-grid">
+          <article class="info-card"><h4>帳號功能</h4><p>登入、註冊、登出及查看歷史紀錄。未來可增加密碼修改、帳號刪除與資料匯出。</p></article>
+          <article class="info-card"><h4>歷史紀錄</h4><p>保存影像、拍攝時間與量測值；可查看結果及重新檢測。PDF／圖片下載與分享功能列為未來規劃。</p></article>
+          <article class="info-card"><h4>地圖與健康功能</h4><p>以 Google Maps 搜尋附近眼科診所及路線，並提供健康提醒與拍攝限制。</p></article>
+          <article class="info-card"><h4>資料集管理</h4><p>讀取本機影像資料集、連結 ESCRS Current Datasets、檢查影像數量與格式、重複影像及 patient_id。</p></article>
+        </div>
+        <p>其他規劃包含使用教學、常見問題、隱私政策、醫療免責聲明、意見回饋及聯絡眼科專業人員資訊。</p>
+      </div>
+    </section>
+
+    <section id="scenarios" class="page-section soft-section">
+      <div class="section-heading"><p class="eyebrow">APPLICATION SCENARIOS</p><h2>適用情境</h2><p>以下為專案構想中的使用情境，並非已經完成臨床驗證的服務。</p></div>
+      <div class="two-grid">
+        <article class="scenario-card"><span class="tag">SCENARIO 01</span><h3>安養院與高齡照護</h3><p>部分長者行動不便或難以完整表達眼部不適，照護人員也缺乏一致的日常眼部影像紀錄方式。</p><ul><li>例行照護：將影像紀錄納入照護流程。</li><li>眼部影像紀錄：在取得同意後保存影像。</li><li>歷史變化觀察：於條件相近時回顧影像差異。</li><li>專業醫療評估：由眼科專業人員判斷是否需要進一步檢查。</li></ul><p>可能效益包括協助照護交班、改善醫療溝通及減少不必要的往返；不得以本系統取代就醫。</p></article>
+        <article class="scenario-card"><span class="tag">SCENARIO 02</span><h3>偏鄉與社區照護</h3><p>偏鄉居民可能面臨交通距離、專科醫療資源不足及定期追蹤不便等問題。</p><ul><li>社區健康服務：由衛生所或社區據點協助建立紀錄。</li><li>手機影像擷取：使用現有手機，不需搬運大型設備。</li><li>量測紀錄保存：保存影像及實際取得的量測資料。</li><li>醫療資源連結：由合格醫療人員進行後續評估。</li></ul><p>遠距醫療、資料傳輸與醫療合作均須符合相關法規、資安及個資要求。</p></article>
+      </div>
+    </section>
+
+    <section id="future" class="page-section">
+      <div class="section-heading"><p class="eyebrow">ROADMAP</p><h2>未來展望</h2><p>從日常影像紀錄出發，逐步評估個人化追蹤、AI 模型與感測材料的可行性。</p></div>
+      <div class="three-grid roadmap">
+        <article class="info-card"><span class="tag">SHORT-TERM</span><h3>演算法與技術優化</h3><ul><li>RGBW 色彩校正：評估不同光源造成的色彩偏差。</li><li>影像定位：改善眼部定位、ROI 擷取與影像品質檢查。</li><li>跨裝置驗證：比較不同手機及環境的量測一致性。</li><li>資料分析：完善 RGB、HSV 與 CIELAB 色彩分析。</li></ul></article>
+        <article class="info-card"><span class="tag">MIDDLE-TERM</span><h3>個人化追蹤與應用</h3><ul><li>個人化基準：在取得適當同意後累積 7–14 天影像，評估建立個人基準的可行性。</li><li>長期趨勢：規劃 1–3 個月影像變化觀察。</li><li>長照場域：與長照機構合作，評估日常紀錄可行性。</li><li>醫療資源整合：串聯眼科診所與社區照護據點。</li></ul></article>
+        <article class="info-card"><span class="tag">LONG-TERM</span><h3>AI 模型與感測材料</h3><ul><li>AI 模型擴充：研究眼部區域定位與影像特徵辨識。</li><li>臨床研究驗證：與醫療機構合作，驗證量測結果。</li><li>淚液生物標記：探索淚液生物標記感測技術。</li><li>環保感測材料：研究海藻酸鈉等生物相容性材料的應用。</li></ul></article>
+      </div>
+    </section>
+
+    <section id="competition" class="page-section soft-section">
+      <div class="section-heading"><p class="eyebrow">MARKET COMPARISON</p><h2>市場競品比較</h2><p>以下為簡報中的概念性比較，產品能力與成本仍應以原始研究及最新資料核實。</p></div>
+      <div class="table-wrap"><table><thead><tr><th>比較維度</th><th>ColorSafe EYE-AI</th><th>BiliScreen（2017）</th><th>MOSAIC（2025）</th></tr></thead><tbody>
+        <tr><th>產品定位</th><td>眼部影像特徵量化與個人影像紀錄</td><td>鞏膜黃染及膽紅素相關估計研究</td><td>眼表疾病辨識與分級研究</td></tr>
+        <tr><th>硬體設計</th><td>微型 RGBW 校色貼紙構想</td><td>研究使用遮光或參考色配件</td><td>手機影像輸入</td></tr>
+        <tr><th>光學校色</th><td>白平衡與色彩校正研究</td><td>遮光或參考色校正</td><td>影像品質評估</td></tr>
+        <tr><th>核心技術</th><td>MediaPipe、ROI、RGB／HSV／CIELAB</td><td>影像特徵分析與預測模型</td><td>多模態模型方法</td></tr>
+        <tr><th>運算模式</th><td>規劃瀏覽器本機端運算</td><td>依研究系統架構</td><td>依研究系統架構</td></tr>
+        <tr><th>使用成本</th><td>貼紙低於 NT$1 為目標，尚待驗證</td><td>需依研究配件與系統評估</td><td>需依模型服務與運算方式評估</td></tr>
+        <tr><th>資料保存</th><td>規劃 IndexedDB 本機儲存</td><td>非本專案主要比較項目</td><td>非本專案主要比較項目</td></tr>
+      </tbody></table></div>
+      <div class="goal-banner"><strong>OUR DEVELOPMENT DIRECTION</strong><p>結合微型校色、本機影像處理與個人化紀錄，發展便利的眼部影像管理原型；所有量測能力仍須經研究與驗證。</p></div>
+    </section>
+
+    <section id="swot" class="page-section">
+      <div class="section-heading"><p class="eyebrow">PROJECT REVIEW</p><h2>SWOT 分析與 SDGs</h2></div>
+      <div class="two-grid swot-grid">
+        <article class="info-card"><h3>S｜優勢 Strengths</h3><ul><li>微型校色貼紙與網頁影像處理整合構想。</li><li>免下載、低設備使用門檻。</li><li>本機運算與資料保存的設計方向。</li><li>具個人化長期影像紀錄潛力。</li></ul></article>
+        <article class="info-card"><h3>W｜劣勢 Weaknesses</h3><ul><li>尚缺本作品臨床驗證。</li><li>不同裝置存在色彩差異。</li><li>公開資料集的泛化能力有限。</li><li>校色與材料技術仍需驗證。</li></ul></article>
+        <article class="info-card"><h3>O｜機會 Opportunities</h3><ul><li>高齡化與居家照護需求。</li><li>數位健康與遠距照護發展。</li><li>手機端 AI 技術逐步成熟。</li><li>長照及社區合作潛力。</li></ul></article>
+        <article class="info-card"><h3>T｜威脅 Threats</h3><ul><li>醫療器材及個資法規要求。</li><li>使用者誤解影像量測結果。</li><li>既有醫療 AI 系統競爭。</li><li>行動裝置與瀏覽器相容性。</li></ul></article>
+      </div>
+      <div class="two-grid">
+        <article class="sdg-card"><span>SDG 3</span><h3>良好健康與福祉</h3><p>以容易使用的影像紀錄構想，促進個人健康管理與照護資訊可近性。</p></article>
+        <article class="sdg-card"><span>SDG 10</span><h3>減少不平等</h3><p>透過低成本、免下載的數位工具構想，降低偏鄉及行動不便族群取得健康資訊的障礙。</p></article>
+      </div>
+    </section>
+
+    <section id="about" class="page-section soft-section">
+      <div class="section-heading"><p class="eyebrow">ABOUT THE PROJECT</p><h2>關於 ColorSafe EYE-AI</h2><p>本專案以手機影像、微型 RGBW 校色貼紙及瀏覽器端影像處理為構想，探索日常眼部影像紀錄的可行性。</p></div>
+      <div class="panel"><h3>專案團隊</h3><p>許乃鳳、廖芝筠、黃湘瑀、陳宥希、吳志軒</p><h3>專案定位</h3><p>教育與研究原型。現階段不宣稱具備醫療診斷、疾病篩檢或風險預測能力。</p><h3>意見回饋</h3><p>若發現網頁操作問題或有改善建議，請透過專案團隊提供的正式聯絡管道回報。</p></div>
+    </section>
+
+    <section id="references" class="page-section">
+      <div class="section-heading"><p class="eyebrow">REFERENCES</p><h2>參考資料</h2><p>以下列出簡報中可辨識的主要文獻與資料來源；正式發表前請再核對完整書目、年份及網址。</p></div>
+      <ol class="reference-list">
+        <li>Leung, T. S., Outlaw, F., MacDonald, L. W., & Meek, J. (2019). Jaundice Eye Color Index (JECI): Quantifying the yellowness of the sclera in jaundiced neonates with digital photography. <i>Biomedical Optics Express, 10</i>(3), 1250–1256.</li>
+        <li>Mariakakis, A., Banks, M. A., Phillipi, L., Yu, L., Taylor, J., & Patel, S. N. (2017). BiliScreen: Smartphone-Based Scleral Jaundice Monitoring for Liver and Pancreatic Disorders. <i>Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies, 1</i>(2), 20.</li>
+        <li>American Academy of Ophthalmology. (2023). Conjunctivitis Preferred Practice Pattern.</li>
+        <li>Vakunov, A., & Lagun, D. (2020). MediaPipe Iris: Real-time Iris Tracking & Depth Estimation. Google Research Blog.</li>
+        <li>Willingham, F. F., et al. (1995). Automatic quantitative measurement of ocular hyperemia. <i>Current Eye Research, 14</i>(12), 1101–1108.</li>
+        <li>Chua, B. E., Mitchell, P., Wang, J. J., & Rochtchina, E. (2004). Corneal arcus and hyperlipidemia: Findings from an older population. <i>American Journal of Ophthalmology, 137</i>(2), 363–365.</li>
+        <li>Bonajmah, H., et al. (2025). The Relation of Corneal Arcus With Cardiovascular Diseases: A Systematic Review. <i>Cureus, 17</i>(12), e99615.</li>
+        <li>Li, Z., et al. (2025). Large language model-based multimodal system for detecting and grading ocular surface diseases from smartphone images. <i>Frontiers in Cell and Developmental Biology, 13</i>, 1600202.</li>
+        <li>Ignatowicz, A. A., Marciniak, T., & Marciniak, E. (2025). AI-Powered Mobile App for Nuclear Cataract Detection. <i>Sensors, 25</i>(13), 3954.</li>
+        <li>Ragothaman, S., Balaji, J. J., & Lakshminarayanan, V. (2026). Automated Cataract Grading from Smartphone-Acquired External Eye Photographs Using Deep Learning. <i>Applied Sciences, 16</i>(12), 5844.</li>
+        <li>Elagamy, S. H., Adly, L., & Abdel Hamid, M. A. (2023). Smartphone based colorimetric approach for quantitative determination of uric acid using Image J. <i>Scientific Reports, 13</i>, 21888.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div><strong>ColorSafe EYE-AI</strong><p>眼部影像特徵量化與個人影像紀錄</p></div>
+    <p>本網站為教育與研究原型，非醫療診斷工具。</p>
+    <div class="footer-links"><a href="#references">參考資料</a><a href="#" id="show-privacy">隱私與免責說明</a><a href="#home">回到頂部 ↑</a></div>
+  </footer>
+
+  <dialog id="privacy-dialog" class="privacy-dialog">
+    <div class="dialog-content"><button id="close-privacy" class="dialog-close" aria-label="關閉">×</button><h2>隱私與醫療免責說明</h2><p>本網站示範版本的影像與歷史紀錄保存在目前瀏覽器本機。相機僅於使用者主動授權時啟用。地圖服務由外部平台提供。請勿上傳未經同意的他人影像。</p><p>本系統僅提供影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。若有眼部不適或健康疑慮，請尋求眼科專業評估。</p><button id="close-privacy-bottom" class="btn btn-primary">我知道了</button></div>
+  </dialog>
+</body>
+</html>
