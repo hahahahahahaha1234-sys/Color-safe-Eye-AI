@@ -141,15 +141,82 @@
   }
 
   function setupNavigation() {
-    const nav = $("main-nav"), toggle = $("menu-toggle");
+    const nav = $("main-nav"), toggle = $("menu-toggle"), main = $("main");
+    const pages = {
+      home: ["home", "why"],
+      guide: ["how-it-works"],
+      analysis: ["analysis"],
+      report: ["report"],
+      history: ["history"],
+      health: ["health"],
+      research: ["research", "scenarios", "future", "competition", "swot"],
+      about: ["about", "references"]
+    };
+    const labels = {
+      home: "首頁", guide: "使用說明", analysis: "影像紀錄", report: "分析報告",
+      history: "歷史紀錄", health: "健康資訊", research: "研究專題", about: "關於我們"
+    };
+    Object.entries(pages).forEach(([key, ids]) => {
+      const panel = document.createElement("div");
+      panel.className = "tab-page";
+      panel.id = "page-" + key;
+      panel.dataset.page = key;
+      panel.setAttribute("aria-label", labels[key]);
+      const first = document.getElementById(ids[0]);
+      if (!first) return;
+      main.insertBefore(panel, first);
+      ids.forEach(id => {
+        const section = document.getElementById(id);
+        if (section) panel.appendChild(section);
+      });
+      if (key === "home") {
+        const strip = main.querySelector(".intro-strip");
+        if (strip) panel.insertBefore(strip, panel.querySelector("#why"));
+      }
+    });
+
+    function activatePage(key, updateHash = true) {
+      if (!pages[key]) key = "home";
+      document.querySelectorAll(".tab-page").forEach(panel => {
+        panel.hidden = panel.dataset.page !== key;
+      });
+      document.querySelectorAll(".nav-link").forEach(link => {
+        const active = link.dataset.page === key;
+        link.classList.toggle("active", active);
+        if (active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+      nav.classList.remove("open");
+      toggle.setAttribute("aria-expanded", "false");
+      if (updateHash) history.replaceState(null, "", "#page-" + key);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+
     toggle.addEventListener("click", () => {
       const open = nav.classList.toggle("open");
       toggle.setAttribute("aria-expanded", String(open));
     });
-    document.querySelectorAll(".nav-link").forEach(link => link.addEventListener("click", () => {
-      document.querySelectorAll(".nav-link").forEach(a => a.classList.remove("active"));
-      link.classList.add("active"); nav.classList.remove("open"); toggle.setAttribute("aria-expanded","false");
+    nav.querySelectorAll(".nav-link").forEach(link => link.addEventListener("click", event => {
+      event.preventDefault();
+      activatePage(link.dataset.page);
     }));
+    document.addEventListener("click", event => {
+      const link = event.target.closest('a[href^="#"]');
+      if (!link || link.dataset.page) return;
+      const id = decodeURIComponent(link.getAttribute("href").slice(1));
+      const target = document.getElementById(id);
+      if (!target) return;
+      const panel = target.closest(".tab-page");
+      if (panel) {
+        event.preventDefault();
+        activatePage(panel.dataset.page);
+        requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
+      }
+    });
+    const initialHash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    const initialTarget = document.getElementById(initialHash);
+    const initialPanel = initialTarget?.closest(".tab-page");
+    activatePage(initialPanel?.dataset.page || initialHash.replace(/^page-/, "") || "home", false);
   }
 
   function setupPrivacyDialog() {

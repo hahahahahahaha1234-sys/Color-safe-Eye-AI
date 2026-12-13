@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#f7fbfa">
   <meta name="description" content="ColorSafe EYE-AI 眼部影像特徵量化與個人影像紀錄">
   <title>ColorSafe EYE-AI｜眼部影像紀錄</title>
-  <link rel="stylesheet" href="assets/css/styles.css">
-  <script src="assets/js/content.js" defer></script>
-  <script src="assets/js/storage.js" defer></script>
-  <script src="assets/js/analysis.js" defer></script>
-  <script src="assets/js/app.js" defer></script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="content.js" defer></script>
+  <script src="storage.js" defer></script>
+  <script src="analysis.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -54,14 +54,15 @@
       <span><strong>ColorSafe EYE-AI</strong><small>眼部影像特徵量化與紀錄</small></span>
     </a>
     <button id="menu-toggle" class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false">☰</button>
-    <nav id="main-nav" class="main-nav" aria-label="主要導覽">
-      <a href="#home" class="nav-link active">首頁</a>
-      <a href="#analysis" class="nav-link">影像分析</a>
-      <a href="#report" class="nav-link">分析報告</a>
-      <a href="#history" class="nav-link">歷史紀錄</a>
-      <a href="#health" class="nav-link">健康資訊</a>
-      <a href="#research" class="nav-link">研究與技術</a>
-      <a href="#about" class="nav-link">關於我們</a>
+    <nav id="main-nav" class="main-nav" aria-label="主要分頁導覽">
+      <a href="#page-home" class="nav-link active" data-page="home">首頁</a>
+      <a href="#page-guide" class="nav-link" data-page="guide">使用說明</a>
+      <a href="#page-analysis" class="nav-link" data-page="analysis">影像紀錄</a>
+      <a href="#page-report" class="nav-link" data-page="report">分析報告</a>
+      <a href="#page-history" class="nav-link" data-page="history">歷史紀錄</a>
+      <a href="#page-health" class="nav-link" data-page="health">健康資訊</a>
+      <a href="#page-research" class="nav-link" data-page="research">研究專題</a>
+      <a href="#page-about" class="nav-link" data-page="about">關於我們</a>
     </nav>
   </header>
 
