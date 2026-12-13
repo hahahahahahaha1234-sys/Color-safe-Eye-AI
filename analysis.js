@@ -2,6 +2,15 @@
 (function(){
 const fileToDataURL=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
 const canvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
+async function markImage(src){
+ const img=new Image();img.src=src;await img.decode();
+ const ratio=Math.min(1,960/Math.max(img.width,img.height)), c=canvas(Math.round(img.width*ratio),Math.round(img.height*ratio));
+ c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+ const mesh=new FaceMesh({locateFile:f=>"https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/"+f});let result;
+ try{mesh.setOptions({maxNumFaces:1,refineLandmarks:true});mesh.onResults(r=>result=r);await mesh.send({image:c});}finally{await mesh.close();}
+ const lm=result?.multiFaceLandmarks?.[0];if(!lm)return src;
+ const overlay=canvas(c.width,c.height);new EyeAnalyzer(c,overlay).drawEyeRegions(lm);c.getContext("2d").drawImage(overlay,0,0);return c.toDataURL("image/jpeg",.9);
+}
 async function createRecord(imageData,sourceName){
  const image=new Image();image.src=imageData;await image.decode();
  const scale=Math.min(1,1600/Math.max(image.width,image.height)), raw=canvas(Math.round(image.width*scale),Math.round(image.height*scale));raw.getContext("2d").drawImage(image,0,0,raw.width,raw.height);
@@ -23,9 +32,13 @@ async function createRecord(imageData,sourceName){
  const good=s.reliable&&open&&w>=100&&blur>=20&&exposure<.35;
  record.quality=good?"通過初步品質檢查":"品質不足，建議重拍";record.captureConditions="清晰度指標 "+blur.toFixed(1)+"；極端曝光 "+(exposure*100).toFixed(1)+"%";
  record.measurements={leftEye:s.left,rightEye:s.right,scleraYellow:s.reliable?s.bStar:null,scleraRed:s.reliable?s.aStar:null,pupilBrightness:features.color.optics.pupilCenterLStar,periIrisColor:features.color.optics.cornealRingGradient,optics:features.color.optics};
+ const overlay=canvas(w,h);
+ const mapped=lm.map(p=>({...p,x:(p.x*raw.width-x)/w,y:(p.y*raw.height-y)/h}));
+ new EyeAnalyzer(crop,overlay).drawEyeRegions(mapped);
+ ctx.drawImage(overlay,0,0);record.imageData=crop.toDataURL("image/jpeg",.9);
  record.located=true;
  if(good){if(s.bStar>12)record.screening["黃疸"]="未校色黃色特徵超過實驗門檻，需重拍確認";if(s.aStar>42)record.screening["急性結膜炎"]="未校色紅色特徵超過實驗門檻，需重拍確認";if(s.bStar>12||s.aStar>42)record.risk="黃色｜色彩特徵提示，尚未校色";}
  return record;
 }
-window.ColorSafeAnalysis={fileToDataURL,createRecord};
+window.ColorSafeAnalysis={fileToDataURL,createRecord,markImage};
 })();
