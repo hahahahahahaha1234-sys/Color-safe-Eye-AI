@@ -64,6 +64,7 @@
       <a href="#page-analysis" class="nav-link" data-page="analysis">影像紀錄</a>
       <a href="#page-report" class="nav-link" data-page="report">分析報告</a>
       <a href="#page-history" class="nav-link" data-page="history">歷史紀錄</a>
+      <a href="#page-account" class="nav-link" data-page="account">登入／帳號</a>
       <a href="#page-feedback" class="nav-link" data-page="feedback">使用體驗回饋</a>
       <a href="#page-health" class="nav-link" data-page="health">健康資訊</a>
       <a href="#page-research" class="nav-link" data-page="research">研究專題</a>
@@ -79,6 +80,7 @@
         <p class="lead">透過手機、微型 RGBW 校色貼紙與瀏覽器影像處理，建立可回顧的眼部影像紀錄。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#analysis">開始影像紀錄</a>
+          <a class="btn btn-outline" href="#account">登入／Google 帳號</a>
           <a class="btn btn-outline" href="#how-it-works">了解使用流程</a>
         </div>
         <p class="notice-line">本系統不是醫療診斷、疾病篩檢或風險評估工具。</p>
@@ -193,8 +195,7 @@
     <div class="panel"><a class="btn btn-primary" href="#feedback">填寫使用體驗回饋</a></div>
     </section>
 
-    <section id="history" class="page-section">
-      <div class="section-heading"><p class="eyebrow">LOCAL IMAGE RECORDS</p><h2>歷史紀錄</h2><p>登入後，影像與歷史紀錄會同步至你的私人帳號；尚未設定雲端服務時，將無法使用跨裝置同步。請勿在共用裝置上保存敏感影像。</p></div>
+    <section id="account" class="page-section"><div class="section-heading"><h2>登入／帳號</h2><p>登入後可保存私人歷史紀錄，也可不登入直接分析。</p></div>
       <div class="account-panel panel" id="account-panel">
         <h3>帳號登入與雲端同步</h3>
         <p id="auth-status" class="status-message" role="status">尚未登入。登入後可將歷史紀錄同步至同一帳號，並在其他裝置查看。</p>
@@ -212,6 +213,9 @@
         </form>
         <p class="small-note">密碼由 Supabase Auth 安全管理；網站不會自行儲存明文密碼。請勿使用其他重要帳戶的相同密碼。</p>
       </div>
+</section>
+    <section id="history" class="page-section">
+      <div class="section-heading"><p class="eyebrow">LOCAL IMAGE RECORDS</p><h2>歷史紀錄</h2><p>登入後，影像與歷史紀錄會同步至你的私人帳號；尚未設定雲端服務時，將無法使用跨裝置同步。請勿在共用裝置上保存敏感影像。</p></div>
       <div class="button-row"><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除所有本機紀錄</button></div>
       <div id="history-list" class="history-grid"><p class="empty-state">目前尚無影像紀錄。</p></div>
     </section>
