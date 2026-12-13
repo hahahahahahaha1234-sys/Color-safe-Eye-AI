@@ -7,6 +7,9 @@
   let trackingFrame = null;
   let lastFrameTime = -1;
   let currentUser = null;
+  let guestRecords = [];
+  let trackingBusy = false, lastTracking = 0, trackingGeneration = 0;
+  let previewGeneration = 0;
 
   function setStatus(message) { $("analysis-status").textContent = message; }
   function showPreview(src) {
@@ -18,6 +21,7 @@
     $("analyze-image").disabled = false;
   }
   function clearPreview() {
+    previewGeneration++; clearEyeOverlay();
     currentImageData = null; currentSource = "";
     $("image-preview").hidden = true; $("image-preview").removeAttribute("src");
     $("camera-video").hidden = true; $("camera-placeholder").hidden = false;
@@ -37,59 +41,17 @@
   }
 
   function drawEyeLandmarks(results) {
-    const video = $("camera-video");
-    const canvas = $("eye-overlay");
-    const badge = $("eye-tracking-status");
-    if (!canvas || !video.videoWidth || !video.videoHeight) return;
-    const rect = document.querySelector(".camera-frame").getBoundingClientRect();
-    const width = Math.max(1, Math.round(rect.width * devicePixelRatio));
-    const height = Math.max(1, Math.round(rect.height * devicePixelRatio));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, width, height);
-    canvas.hidden = false;
-    badge.hidden = false;
-    const faces = results.multiFaceLandmarks || [];
-    if (!faces.length) {
-      badge.textContent = "尚未定位眼睛｜請正面面向鏡頭";
-      return;
-    }
-    const points = faces[0];
-    const scaleX = width, scaleY = height;
-    const eyeContours = [
-      [33,160,158,157,173,133,155,154,153,145,144,163,7],
-      [362,385,387,386,398,263,382,381,380,374,373,390,249]
-    ];
-    ctx.lineWidth = Math.max(2, 2.2 * devicePixelRatio);
-    ctx.strokeStyle = "#36d6b0";
-    ctx.fillStyle = "rgba(54,214,176,.10)";
-    eyeContours.forEach(indices => {
-      ctx.beginPath();
-      indices.forEach((index, i) => {
-        const p = points[index];
-        if (!p) return;
-        const x = p.x * scaleX, y = p.y * scaleY;
-        if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-      });
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    });
-    [468,473].forEach(index => {
-      const p = points[index];
-      if (!p) return;
-      ctx.beginPath();
-      ctx.arc(p.x * scaleX, p.y * scaleY, 5 * devicePixelRatio, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffca55";
-      ctx.fill();
-      ctx.lineWidth = 2 * devicePixelRatio;
-      ctx.strokeStyle = "#173b5e";
-      ctx.stroke();
-    });
-    badge.textContent = "眼部輪廓已定位";
+    if(!stream)return;
+    const video=$("camera-video"), overlay=$("eye-overlay"), badge=$("eye-tracking-status");
+    if(!video.videoWidth)return;
+    const w=video.videoWidth,h=video.videoHeight;
+    if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h;}
+    const rect=video.getBoundingClientRect(), scale=Math.min(rect.width/w,rect.height/h);
+    Object.assign(overlay.style,{width:w*scale+"px",height:h*scale+"px",left:(rect.width-w*scale)/2+"px",top:(rect.height-h*scale)/2+"px",right:"auto",bottom:"auto"});
+    overlay.getContext("2d").clearRect(0,0,w,h);overlay.hidden=false;badge.hidden=false;
+    const points=results.multiFaceLandmarks?.[0];
+    if(points){new EyeAnalyzer(video,overlay).drawEyeRegions(points);}
+    badge.textContent=points?"雙眼已定位":"請正面面向鏡頭";
   }
 
   async function ensureFaceMesh() {
@@ -107,27 +69,27 @@
   }
 
   function runEyeTracking() {
-    const video = $("camera-video");
-    const tick = async () => {
-      if (!stream || video.paused || video.ended) return;
-      if (video.readyState >= 2 && video.currentTime !== lastFrameTime) {
-        lastFrameTime = video.currentTime;
-        try {
-          const model = await ensureFaceMesh();
-          await model.send({ image: video });
-        } catch (error) {
-          const badge = $("eye-tracking-status");
-          badge.hidden = false;
-          badge.textContent = "眼部定位未啟用｜" + (error.message || "模型載入失敗");
-        }
+    const video=$("camera-video"), generation=++trackingGeneration;
+    const input=document.createElement("canvas");input.width=480;
+    const tick=async(now)=>{
+      if(!stream||generation!==trackingGeneration)return;
+      if(!trackingBusy&&video.readyState>=2&&now-lastTracking>=125){
+        trackingBusy=true;lastTracking=now;
+        try{
+          input.height=Math.round(480*video.videoHeight/video.videoWidth);
+          input.getContext("2d").drawImage(video,0,0,input.width,input.height);
+          const model=await ensureFaceMesh();
+          if(generation===trackingGeneration)await model.send({image:input});
+        }catch(e){if(stream)$("eye-tracking-status").textContent="定位暫時失敗";}
+        finally{trackingBusy=false;}
       }
-      if (stream) trackingFrame = requestAnimationFrame(tick);
+      if(stream&&generation===trackingGeneration)trackingFrame=requestAnimationFrame(tick);
     };
-    if (trackingFrame) cancelAnimationFrame(trackingFrame);
-    trackingFrame = requestAnimationFrame(tick);
+    trackingFrame=requestAnimationFrame(tick);
   }
 
   async function stopCamera() {
+    trackingGeneration++;
     if (trackingFrame) cancelAnimationFrame(trackingFrame);
     trackingFrame = null;
     if (stream) stream.getTracks().forEach(track => track.stop());
@@ -148,7 +110,7 @@
       await stopCamera();
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 960 } }
+        video: { facingMode: { ideal: "user" }, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } }
       });
       if (!checkTriage()) { await stopCamera(); return; }
       const video = $("camera-video");
@@ -178,6 +140,7 @@
     currentSource = "相機拍攝";
     showPreview(currentImageData);
     await stopCamera();
+    await markPreview(currentImageData);
     setStatus("照片已擷取。按下「檢查影像並建立紀錄」可保存本機影像。");
   }
   async function handleUpload(file) {
@@ -190,11 +153,20 @@
       if (!checkTriage()) return;
       currentImageData = data;
       currentSource = file.name;
+      await stopCamera();
       showPreview(currentImageData);
+      await markPreview(currentImageData);
       setStatus("圖片已載入。請確認影像品質，再建立本機紀錄。");
     } catch (e) { setStatus("讀取圖片失敗，請重新選擇。"); }
   }
 
+  async function markPreview(src){
+    const generation=++previewGeneration;
+    try{
+      const marked=await ColorSafeAnalysis.markImage(src);
+      if(generation===previewGeneration&&src===currentImageData)$("image-preview").src=marked;
+    }catch(e){console.warn("Preview landmarks unavailable",e);}
+  }
   function updateReport(record) {
     const m=record.measurements||{};
     const fmt=v=>Number.isFinite(v)?v.toFixed(2):"無有效數值";
@@ -214,7 +186,7 @@
     if(!panel){panel=document.createElement("div");panel.id="local-screening";panel.className="panel";$("report").append(panel);}
     panel.replaceChildren();
     const heading=document.createElement("h3");heading.textContent=record.risk||"無法判讀";panel.append(heading);
-    if(record.imageData){const img=document.createElement("img");img.src=record.imageData;img.alt="本次眼部分析區域";img.style.maxWidth="100%";panel.append(img);}
+    if(record.imageData||record.imageUrl){const img=document.createElement("img");img.src=record.imageData||record.imageUrl;img.alt="本次眼部分析區域";img.style.maxWidth="100%";panel.append(img);}
     for(const [name,value] of Object.entries(record.screening||{})){const p=document.createElement("p");p.textContent=name+"："+value;panel.append(p);}
     const note=document.createElement("p");note.textContent="實驗性影像特徵，非醫療診斷。若有眼痛、突然視力下降或眼部外傷，請儘速就醫；眼白明顯發黃亦應就醫評估。";panel.append(note);
   }
@@ -222,14 +194,20 @@
   async function saveAnalysis() {
     if (!checkTriage() || !currentImageData) return;
     const button=$("analyze-image");button.disabled=true;
-    const image=currentImageData;
+    const image=currentImageData, owner=currentUser?.id;
     try {
       setStatus("正在本機分析眼部影像，請稍候。");
       const record=await ColorSafeAnalysis.createRecord(image,currentSource);
       if(!checkTriage()||image!==currentImageData)return;
       updateReport(record);
       location.hash="#report";
-      setStatus("本機分析完成，未上傳照片。");
+      if(owner!==currentUser?.id){setStatus("登入狀態已變更，未儲存紀錄。");return;}
+      if(!record.imageData){setStatus("未取得有效眼部照片，請重拍。");return;}
+      if(owner){
+        try{await ColorSafeStorage.addRecord(record);setStatus("分析完成，已同步私人帳號。");}
+        catch(e){setStatus("分析完成，但雲端儲存失敗："+e.message);}
+      }else{guestRecords.unshift({...record,id:crypto.randomUUID()});setStatus("分析完成，已暫存於本頁，關閉後消失。");}
+      await renderHistory();
     } catch(e){setStatus("分析失敗："+(e.message||"請重新拍攝"));}
     finally{button.disabled=!currentImageData||!checkTriage();}
   }
@@ -237,8 +215,9 @@
   async function renderHistory() {
     const host = $("history-list");
     try {
-      if (!currentUser) { host.innerHTML = '<p class="empty-state">請先登入帳號，才能查看此帳號的雲端歷史紀錄。</p>'; return; }
-      const records = await ColorSafeStorage.getRecords();
+      const owner=currentUser?.id;
+      const records = owner ? await ColorSafeStorage.getRecords() : guestRecords;
+      if(owner!==currentUser?.id)return;
       if (!records.length) { host.innerHTML = '<p class="empty-state">目前尚無影像紀錄。</p>'; return; }
       host.innerHTML = "";
       records.forEach(record => {
@@ -254,11 +233,12 @@
         del.className = "btn btn-light"; del.textContent = "刪除此紀錄";
         del.addEventListener("click", async () => {
           if (confirm("確定刪除此筆本機影像紀錄？")) {
-            await ColorSafeStorage.deleteRecord(record.id);
+            if(owner)await ColorSafeStorage.deleteRecord(record.id);else guestRecords=guestRecords.filter(r=>r.id!==record.id);
             renderHistory();
           }
         });
-        card.append(img,title,p,del); host.append(card);
+        const detail=document.createElement("button");detail.className="btn btn-light";detail.textContent="查看完整報告";detail.onclick=()=>{updateReport(record);location.hash="#report";};
+        card.append(img,title,p,detail,del); host.append(card);
       });
     } catch (e) {
       host.innerHTML = '<p class="empty-state">無法讀取本機紀錄。請確認瀏覽器支援 IndexedDB。</p>';
@@ -535,7 +515,7 @@
     $("refresh-history").addEventListener("click", renderHistory);
     $("delete-all-history").addEventListener("click", async () => {
       if (confirm("確定清除此帳號的所有雲端影像紀錄？此動作無法復原。")) {
-        await ColorSafeStorage.clearRecords(); renderHistory();
+        if(currentUser)await ColorSafeStorage.clearRecords();else guestRecords=[]; renderHistory();
       }
     });
     setupAccount();
