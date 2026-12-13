@@ -199,3 +199,9 @@ body{background:#f7fbff;color:var(--ink)}
 .camera-frame #camera-placeholder{position:relative;z-index:0}
 .tracking-status{position:absolute;z-index:3;left:12px;bottom:12px;padding:8px 12px;border-radius:999px;background:rgba(23,59,94,.88);color:#fff;font-size:.85rem;font-weight:700}
 @media(max-width:600px){.camera-frame{min-height:210px}}
+
+.account-panel{margin:20px 0;padding:22px}
+.auth-form{display:grid;grid-template-columns:1fr;gap:9px;max-width:520px}
+.auth-form input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.auth-form label{font-weight:750;color:var(--ink)}
+.small-note{font-size:.86rem;color:var(--muted);margin:10px 0 0}
