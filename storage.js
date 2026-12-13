@@ -29,6 +29,7 @@
       user_id: user.id, source_name: record.sourceName, quality: record.quality,
       calibration: record.calibration, device: record.device,
       capture_conditions: record.captureConditions, algorithm_version: record.algorithmVersion,
+      analysis_report: {measurements:record.measurements,screening:record.screening,risk:record.risk,located:record.located},
       image_path: path, created_at: new Date(record.createdAt).toISOString()
     }).select().single();
     if (error) {
@@ -48,7 +49,7 @@
       return {
         id: row.id, createdAt: new Date(row.created_at).getTime(), sourceName: row.source_name,
         quality: row.quality, calibration: row.calibration, imageUrl: signed.signedUrl,
-        imagePath: row.image_path
+        imagePath: row.image_path, captureConditions:row.capture_conditions, ...(row.analysis_report || {})
       };
     }));
   }
