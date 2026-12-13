@@ -301,15 +301,14 @@
     link.addEventListener("click", event => {
       event.preventDefault();
       const base = "https://www.google.com/maps/search/?api=1&query=眼科診所";
-      if (!navigator.geolocation) { window.open(base, "_blank", "noopener"); return; }
+      const mapWindow = window.open(base, "_blank");
+      if (!navigator.geolocation || !mapWindow) return;
       link.textContent = "正在取得位置…";
       navigator.geolocation.getCurrentPosition(position => {
         const { latitude, longitude } = position.coords;
-        const url = base + "&query=眼科診所&center=" + latitude + "," + longitude;
-        window.open(url, "_blank", "noopener");
+        mapWindow.location.href = base + "&center=" + latitude + "," + longitude + "&zoom=14";
         link.textContent = "在 Google Maps 搜尋附近眼科診所";
       }, () => {
-        window.open(base, "_blank", "noopener");
         link.textContent = "在 Google Maps 搜尋附近眼科診所";
       }, { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
     });
@@ -430,7 +429,7 @@
     $("clear-image").addEventListener("click", clearPreview);
     $("refresh-history").addEventListener("click", renderHistory);
     $("delete-all-history").addEventListener("click", async () => {
-      if (confirm("確定清除所有保存在此瀏覽器的影像紀錄？此動作無法復原。")) {
+      if (confirm("確定清除此帳號的所有雲端影像紀錄？此動作無法復原。")) {
         await ColorSafeStorage.clearRecords(); renderHistory();
       }
     });
