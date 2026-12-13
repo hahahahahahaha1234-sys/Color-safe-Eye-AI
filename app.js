@@ -217,6 +217,13 @@
     const initialTarget = document.getElementById(initialHash);
     const initialPanel = initialTarget?.closest(".tab-page");
     activatePage(initialPanel?.dataset.page || initialHash.replace(/^page-/, "") || "home", false);
+    window.addEventListener("hashchange", () => {
+      const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+      const target = document.getElementById(hash);
+      const panel = target?.closest(".tab-page");
+      const pageKey = panel?.dataset.page || hash.replace(/^page-/, "");
+      if (pages[pageKey]) activatePage(pageKey, false);
+    });
   }
 
   function setupPrivacyDialog() {
