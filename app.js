@@ -6,6 +6,7 @@
   let faceMesh = null;
   let trackingFrame = null;
   let lastFrameTime = -1;
+  let currentUser = null;
 
   function setStatus(message) { $("analysis-status").textContent = message; }
   function showPreview(src) {
@@ -204,11 +205,11 @@
     if (!currentImageData) return;
     try {
       const record = await ColorSafeAnalysis.createRecord(currentImageData, currentSource);
-      const id = await ColorSafeStorage.addRecord(record);
-      record.id = id;
+      const saved = await ColorSafeStorage.addRecord(record);
+      record.id = saved.id;
       updateReport(record);
       await renderHistory();
-      setStatus("已建立本機影像紀錄。注意：目前尚未執行經驗證的眼部 ROI 量測，因此報告不會顯示虛構數值。");
+      setStatus("已將影像紀錄儲存至登入帳號。注意：目前尚未執行經驗證的眼部 ROI 量測，因此報告不會顯示虛構數值。");
       location.hash = "#report";
     } catch (e) {
       setStatus("無法保存紀錄：" + (e.message || "請檢查瀏覽器儲存空間設定。"));
@@ -218,6 +219,7 @@
   async function renderHistory() {
     const host = $("history-list");
     try {
+      if (!currentUser) { host.innerHTML = '<p class="empty-state">請先登入帳號，才能查看此帳號的雲端歷史紀錄。</p>'; return; }
       const records = await ColorSafeStorage.getRecords();
       if (!records.length) { host.innerHTML = '<p class="empty-state">目前尚無影像紀錄。</p>'; return; }
       host.innerHTML = "";
@@ -225,7 +227,7 @@
         const card = document.createElement("article");
         card.className = "history-item";
         const img = document.createElement("img");
-        img.src = record.imageData; img.alt = "歷史眼部影像";
+        img.src = record.imageUrl || record.imageData; img.alt = "歷史眼部影像";
         const title = document.createElement("h3");
         title.textContent = new Date(record.createdAt).toLocaleString("zh-TW");
         const p = document.createElement("p");
@@ -243,6 +245,74 @@
     } catch (e) {
       host.innerHTML = '<p class="empty-state">無法讀取本機紀錄。請確認瀏覽器支援 IndexedDB。</p>';
     }
+  }
+
+  function setupAccount() {
+    const form = $("auth-form");
+    const status = $("auth-status");
+    const signOut = $("auth-sign-out");
+    const signIn = $("auth-sign-in");
+    const signUp = $("auth-sign-up");
+    function setAccount(user) {
+      currentUser = user;
+      if (user) {
+        status.textContent = "已登入：" + user.email + "。歷史紀錄將儲存在此帳號。";
+        signIn.hidden = true; signUp.hidden = true; signOut.hidden = false;
+        $("auth-password").value = "";
+      } else {
+        status.textContent = ColorSafeStorage.isConfigured()
+          ? "尚未登入。登入後可同步此帳號的私人影像紀錄。"
+          : "尚未設定雲端帳號服務。請先依照專案中的 SUPABASE_SETUP.md 完成設定。";
+        signIn.hidden = false; signUp.hidden = false; signOut.hidden = true;
+      }
+      renderHistory();
+    }
+    if (!ColorSafeStorage.isConfigured()) {
+      setAccount(null);
+      form.addEventListener("submit", e => { e.preventDefault(); status.textContent = "請先完成 Supabase 設定，才能啟用登入。"; });
+      signUp.addEventListener("click", () => { status.textContent = "請先完成 Supabase 設定，才能建立帳號。"; });
+      return;
+    }
+    ColorSafeStorage.onAuthStateChange((event,user) => setAccount(user)).catch(error => {
+      status.textContent = "帳號服務連線失敗：" + error.message;
+    });
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      try {
+        await ColorSafeStorage.signIn($("auth-email").value.trim(), $("auth-password").value);
+        status.textContent = "登入成功。";
+      } catch(error) { status.textContent = "登入失敗：" + error.message; }
+    });
+    signUp.addEventListener("click", async () => {
+      try {
+        const result = await ColorSafeStorage.signUp($("auth-email").value.trim(), $("auth-password").value);
+        status.textContent = result.session ? "帳號建立成功並已登入。" : "註冊資料已送出，請查看電子郵件完成驗證。";
+      } catch(error) { status.textContent = "註冊失敗：" + error.message; }
+    });
+    signOut.addEventListener("click", async () => {
+      try { await ColorSafeStorage.signOut(); setAccount(null); status.textContent = "已登出。"; }
+      catch(error) { status.textContent = "登出失敗：" + error.message; }
+    });
+  }
+
+  function setupNearbyMap() {
+    const link = $("nearby-eye-clinics");
+    if (!link) return;
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      const base = "https://www.google.com/maps/search/?api=1&query=眼科診所";
+      if (!navigator.geolocation) { window.open(base, "_blank", "noopener"); return; }
+      link.textContent = "正在取得位置…";
+      navigator.geolocation.getCurrentPosition(position => {
+        const { latitude, longitude } = position.coords;
+        const url = base + "&query=眼科診所&center=" + latitude + "," + longitude;
+        window.open(url, "_blank", "noopener");
+        link.textContent = "在 Google Maps 搜尋附近眼科診所";
+      }, () => {
+        window.open(base, "_blank", "noopener");
+        link.textContent = "在 Google Maps 搜尋附近眼科診所";
+      }, { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
+    });
   }
 
   function setupConsent() {
@@ -364,6 +434,8 @@
         await ColorSafeStorage.clearRecords(); renderHistory();
       }
     });
+    setupAccount();
+    setupNearbyMap();
     renderHistory();
   });
 })();
