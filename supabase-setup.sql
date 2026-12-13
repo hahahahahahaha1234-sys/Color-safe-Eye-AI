@@ -46,3 +46,6 @@ drop policy if exists "Users delete own eye images" on storage.objects;
 create policy "Users delete own eye images" on storage.objects
 for delete to authenticated
 using (bucket_id = 'eye-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+ALTER TABLE public.eye_records ADD COLUMN IF NOT EXISTS analysis_report jsonb;
+INSERT INTO storage.buckets (id, name, public) VALUES ('eye-images', 'eye-images', false) ON CONFLICT (id) DO UPDATE SET public = false;
