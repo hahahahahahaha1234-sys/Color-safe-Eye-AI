@@ -251,8 +251,11 @@
     const signOut = $("auth-sign-out");
     const signIn = $("auth-sign-in");
     const signUp = $("auth-sign-up");
+    const google = $("auth-google");
+    google.addEventListener("click", async () => { try { await ColorSafeStorage.signInGoogle(); } catch(e) { status.textContent="Google 登入失敗："+e.message; } });
     function setAccount(user) {
       currentUser = user;
+      google.hidden = Boolean(user);
       if (user) {
         status.textContent = "已登入：" + user.email + "。歷史紀錄將儲存在此帳號。";
         signIn.hidden = true; signUp.hidden = true; signOut.hidden = false;
