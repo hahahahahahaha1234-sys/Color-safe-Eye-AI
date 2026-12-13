@@ -196,31 +196,42 @@
   }
 
   function updateReport(record) {
-    $("report-time").textContent = new Date(record.createdAt).toLocaleString("zh-TW");
-    $("quality-status").textContent = record.quality;
-    $("calibration-status").textContent = record.calibration;
-    $("eye-location").textContent = "尚未取得有效定位";
-    $("image-clarity").textContent = "尚未完成自動判定";
-    $("sticker-status").textContent = "未確認";
-    $("capture-condition").textContent = "未取得";
-    ["sclera-yellow","sclera-red","pupil-brightness","iris-color"].forEach(id => $(id).textContent = "尚未取得有效量測值");
-    $("side-comparison").textContent = "尚未取得左右眼有效 ROI 數據。請勿以示意值代替實際量測值。";
+    const m=record.measurements||{};
+    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"無有效數值";
+    $("report-time").textContent=new Date(record.createdAt).toLocaleString("zh-TW");
+    $("quality-status").textContent=record.quality;
+    $("calibration-status").textContent=record.calibration;
+    $("eye-location").textContent=record.located?"雙眼定位完成":"定位失敗";
+    $("image-clarity").textContent=record.quality;
+    $("sticker-status").textContent=record.calibration;
+    $("capture-condition").textContent=record.captureConditions;
+    $("sclera-yellow").textContent=fmt(m.scleraYellow);
+    $("sclera-red").textContent=fmt(m.scleraRed);
+    $("pupil-brightness").textContent=fmt(m.pupilBrightness);
+    $("iris-color").textContent=fmt(m.periIrisColor);
+    $("side-comparison").textContent=["leftEye","rightEye"].map((k,i)=>(i?"右眼":"左眼")+"：a* "+fmt(m[k]?.reliable?m[k].aStar:null)+"；b* "+fmt(m[k]?.reliable?m[k].bStar:null)).join("｜");
+    let panel=$("local-screening");
+    if(!panel){panel=document.createElement("div");panel.id="local-screening";panel.className="panel";$("report").append(panel);}
+    panel.replaceChildren();
+    const heading=document.createElement("h3");heading.textContent=record.risk||"無法判讀";panel.append(heading);
+    if(record.imageData){const img=document.createElement("img");img.src=record.imageData;img.alt="本次眼部分析區域";img.style.maxWidth="100%";panel.append(img);}
+    for(const [name,value] of Object.entries(record.screening||{})){const p=document.createElement("p");p.textContent=name+"："+value;panel.append(p);}
+    const note=document.createElement("p");note.textContent="實驗性影像特徵，非醫療診斷。若有眼痛、突然視力下降或眼部外傷，請儘速就醫；眼白明顯發黃亦應就醫評估。";panel.append(note);
   }
 
   async function saveAnalysis() {
-    if (!checkTriage()) return;
-    if (!currentImageData) return;
+    if (!checkTriage() || !currentImageData) return;
+    const button=$("analyze-image");button.disabled=true;
+    const image=currentImageData;
     try {
-      const record = await ColorSafeAnalysis.createRecord(currentImageData, currentSource);
-      const saved = await ColorSafeStorage.addRecord(record);
-      record.id = saved.id;
+      setStatus("正在本機分析眼部影像，請稍候。");
+      const record=await ColorSafeAnalysis.createRecord(image,currentSource);
+      if(!checkTriage()||image!==currentImageData)return;
       updateReport(record);
-      await renderHistory();
-      setStatus("已將影像紀錄儲存至登入帳號。注意：目前尚未執行經驗證的眼部 ROI 量測，因此報告不會顯示虛構數值。");
-      location.hash = "#report";
-    } catch (e) {
-      setStatus("無法保存紀錄：" + (e.message || "請檢查瀏覽器儲存空間設定。"));
-    }
+      location.hash="#report";
+      setStatus("本機分析完成，未上傳照片。");
+    } catch(e){setStatus("分析失敗："+(e.message||"請重新拍攝"));}
+    finally{button.disabled=!currentImageData||!checkTriage();}
   }
 
   async function renderHistory() {
