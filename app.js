@@ -291,6 +291,7 @@
       } catch(error) { status.textContent = "登入失敗：" + error.message; }
     });
     signUp.addEventListener("click", async () => {
+      if (!form.reportValidity()) return;
       try {
         const result = await ColorSafeStorage.signUp($("auth-email").value.trim(), $("auth-password").value);
         status.textContent = result.session ? "帳號建立成功並已登入。" : "註冊資料已送出，請查看電子郵件完成驗證。";
