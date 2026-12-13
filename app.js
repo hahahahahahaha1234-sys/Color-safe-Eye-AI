@@ -40,7 +40,7 @@
     const canvas = $("eye-overlay");
     const badge = $("eye-tracking-status");
     if (!canvas || !video.videoWidth || !video.videoHeight) return;
-    const rect = $("camera-frame").getBoundingClientRect();
+    const rect = document.querySelector(".camera-frame").getBoundingClientRect();
     const width = Math.max(1, Math.round(rect.width * devicePixelRatio));
     const height = Math.max(1, Math.round(rect.height * devicePixelRatio));
     if (canvas.width !== width || canvas.height !== height) {
