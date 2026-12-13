@@ -63,6 +63,7 @@
       <a href="#page-analysis" class="nav-link" data-page="analysis">影像紀錄</a>
       <a href="#page-report" class="nav-link" data-page="report">分析報告</a>
       <a href="#page-history" class="nav-link" data-page="history">歷史紀錄</a>
+      <a href="#page-feedback" class="nav-link" data-page="feedback">使用體驗回饋</a>
       <a href="#page-health" class="nav-link" data-page="health">健康資訊</a>
       <a href="#page-research" class="nav-link" data-page="research">研究專題</a>
       <a href="#page-about" class="nav-link" data-page="about">關於我們</a>
@@ -188,6 +189,7 @@
       <div class="panel"><p>歷史比較應同時標示拍攝日期、裝置、拍攝條件、校色狀態及演算法版本。只有拍攝與校色條件相容時，才適合進行數值趨勢比較。</p><a href="#history" class="text-link">前往歷史紀錄 →</a></div>
       <h3 class="subheading">05｜健康提醒與限制</h3>
       <div class="notice-card"><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
+    <div class="panel"><a class="btn btn-primary" href="#feedback">填寫使用體驗回饋</a></div>
     </section>
 
     <section id="history" class="page-section">
@@ -355,7 +357,15 @@
         <li>Elagamy, S. H., Adly, L., & Abdel Hamid, M. A. (2023). Smartphone based colorimetric approach for quantitative determination of uric acid using Image J. <i>Scientific Reports, 13</i>, 21888.</li>
       </ol>
     </section>
-  </main>
+  <section id="feedback" class="page-section soft-section">
+<div class="section-heading"><p class="eyebrow">FEEDBACK</p><h2>使用體驗回饋</h2><p>完成檢測後，歡迎分享您的使用感想。</p></div>
+<form id="feedback-form" class="panel">
+<p>本表單不要求姓名或醫療資料，回饋目前僅儲存在此瀏覽器，不會傳送給研究團隊。請勿填寫個人識別資訊。</p>
+<fieldset style="margin:16px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>1. 操作流程是否容易使用？</legend><div style="display:flex;gap:16px;flex-wrap:wrap"><label><input type="radio" name="ease" value="1" required> 1</label><label><input type="radio" name="ease" value="2" required> 2</label><label><input type="radio" name="ease" value="3" required> 3</label><label><input type="radio" name="ease" value="4" required> 4</label><label><input type="radio" name="ease" value="5" required> 5</label></div><small>1 為最低，5 為最高</small></fieldset><fieldset style="margin:16px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>2. 分析報告是否清楚易懂？</legend><div style="display:flex;gap:16px;flex-wrap:wrap"><label><input type="radio" name="clarity" value="1" required> 1</label><label><input type="radio" name="clarity" value="2" required> 2</label><label><input type="radio" name="clarity" value="3" required> 3</label><label><input type="radio" name="clarity" value="4" required> 4</label><label><input type="radio" name="clarity" value="5" required> 5</label></div><small>1 為最低，5 為最高</small></fieldset><fieldset style="margin:16px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>3. 健康提醒及就醫資訊是否有幫助？</legend><div style="display:flex;gap:16px;flex-wrap:wrap"><label><input type="radio" name="helpfulness" value="1" required> 1</label><label><input type="radio" name="helpfulness" value="2" required> 2</label><label><input type="radio" name="helpfulness" value="3" required> 3</label><label><input type="radio" name="helpfulness" value="4" required> 4</label><label><input type="radio" name="helpfulness" value="5" required> 5</label></div><small>1 為最低，5 為最高</small></fieldset><fieldset style="margin:16px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>4. 整體使用滿意度？</legend><div style="display:flex;gap:16px;flex-wrap:wrap"><label><input type="radio" name="satisfaction" value="1" required> 1</label><label><input type="radio" name="satisfaction" value="2" required> 2</label><label><input type="radio" name="satisfaction" value="3" required> 3</label><label><input type="radio" name="satisfaction" value="4" required> 4</label><label><input type="radio" name="satisfaction" value="5" required> 5</label></div><small>1 為最低，5 為最高</small></fieldset><fieldset style="margin:16px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>5. 未來再次使用的意願？</legend><div style="display:flex;gap:16px;flex-wrap:wrap"><label><input type="radio" name="reuse" value="1" required> 1</label><label><input type="radio" name="reuse" value="2" required> 2</label><label><input type="radio" name="reuse" value="3" required> 3</label><label><input type="radio" name="reuse" value="4" required> 4</label><label><input type="radio" name="reuse" value="5" required> 5</label></div><small>1 為最低，5 為最高</small></fieldset>
+<label for="feedback-comment">其他使用感想或改進建議（選填）</label><textarea id="feedback-comment" name="comment" rows="5" maxlength="2000" style="display:block;width:100%;margin:8px 0 16px"></textarea>
+<button type="submit" class="btn btn-primary">送出回饋</button><p id="feedback-status" role="status"></p>
+</form></section>
+</main>
 
   <footer class="site-footer">
     <div><strong>ColorSafe EYE-AI</strong><p>眼部影像特徵量化與個人影像紀錄</p></div>
