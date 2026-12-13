@@ -30,8 +30,8 @@
         <h2>一、隱私權與資料使用說明</h2>
         <ul>
           <li>相機僅在你按下拍攝功能並授權後啟用；你也可以改用上傳照片。</li>
-          <li>本示範版本的影像與歷史紀錄儲存在目前使用的瀏覽器本機，不會由本網站主動上傳雲端。</li>
-          <li>清除瀏覽器網站資料、使用無痕模式或更換裝置，可能造成本機紀錄無法讀取。</li>
+          <li>登入後，影像與歷史紀錄會儲存在 Supabase 私人雲端空間，並以帳號權限隔離；尚未登入時不能查看雲端紀錄。</li>
+          <li>帳號資料與雲端紀錄依服務設定保存；請妥善保管登入資訊，並避免在共用裝置保持登入。</li>
           <li>搜尋附近眼科診所時，只有在你主動點選地圖功能後，才會開啟 Google Maps；位置權限由瀏覽器及地圖服務另行處理。</li>
           <li>請勿上傳可識別他人身分的照片，未經本人同意不得拍攝或保存他人影像。</li>
           <li>本網站目前為展示與研究原型，尚未完成完整資安、臨床及量測效度驗證。</li>
@@ -364,7 +364,7 @@
   </footer>
 
   <dialog id="privacy-dialog" class="privacy-dialog">
-    <div class="dialog-content"><button id="close-privacy" class="dialog-close" aria-label="關閉">×</button><h2>隱私與醫療免責說明</h2><p>本網站示範版本的影像與歷史紀錄保存在目前瀏覽器本機。相機僅於使用者主動授權時啟用。地圖服務由外部平台提供。請勿上傳未經同意的他人影像。</p><p>本系統僅提供影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。若有眼部不適或健康疑慮，請尋求眼科專業評估。</p><button id="close-privacy-bottom" class="btn btn-primary">我知道了</button></div>
+    <div class="dialog-content"><button id="close-privacy" class="dialog-close" aria-label="關閉">×</button><h2>隱私與醫療免責說明</h2><p>本網站示範版本的影像與歷史紀錄保存在目前瀏覽器本機。相機僅於使用者主動授權時啟用。登入驗證與雲端紀錄由 Supabase 提供；地圖服務由 Google Maps 提供。請勿上傳未經同意的他人影像。</p><p>本系統僅提供影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。若有眼部不適或健康疑慮，請尋求眼科專業評估。</p><button id="close-privacy-bottom" class="btn btn-primary">我知道了</button></div>
   </dialog>
 </body>
 </html>
