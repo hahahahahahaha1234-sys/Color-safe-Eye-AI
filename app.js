@@ -135,11 +135,12 @@
     $("camera-video").pause();
     $("camera-video").srcObject = null;
     clearEyeOverlay();
-    $("start-camera").disabled = false;
+    $("start-camera").disabled = !checkTriage();
     $("take-photo").disabled = true;
     $("stop-camera").disabled = true;
   }
   async function startCamera() {
+    if (!checkTriage()) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setStatus("此瀏覽器或連線環境無法使用相機。請改用照片上傳，或使用 HTTPS 網址。"); return;
     }
@@ -149,6 +150,7 @@
         audio: false,
         video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 960 } }
       });
+      if (!checkTriage()) { await stopCamera(); return; }
       const video = $("camera-video");
       video.srcObject = stream;
       video.hidden = false;
@@ -166,6 +168,7 @@
     }
   }
     async function takePhoto() {
+    if (!checkTriage()) return;
     const video = $("camera-video");
     if (!video.videoWidth) { setStatus("相機畫面尚未準備完成，請稍候。"); return; }
     const canvas = $("capture-canvas");
@@ -178,11 +181,14 @@
     setStatus("照片已擷取。按下「檢查影像並建立紀錄」可保存本機影像。");
   }
   async function handleUpload(file) {
+    if (!checkTriage()) { $("image-upload").value = ""; return; }
     if (!file) return;
     if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { setStatus("檔案格式不支援，請選擇 JPG、PNG 或 WEBP。"); return; }
     if (file.size > 8 * 1024 * 1024) { setStatus("圖片超過 8 MB，請縮小後再上傳。"); return; }
     try {
-      currentImageData = await ColorSafeAnalysis.fileToDataURL(file);
+      const data = await ColorSafeAnalysis.fileToDataURL(file);
+      if (!checkTriage()) return;
+      currentImageData = data;
       currentSource = file.name;
       showPreview(currentImageData);
       setStatus("圖片已載入。請確認影像品質，再建立本機紀錄。");
@@ -202,6 +208,7 @@
   }
 
   async function saveAnalysis() {
+    if (!checkTriage()) return;
     if (!currentImageData) return;
     try {
       const record = await ColorSafeAnalysis.createRecord(currentImageData, currentSource);
@@ -295,23 +302,81 @@
     });
   }
 
+  const triageQuestions = [
+    ["最近三個月內是否曾有眼部受傷或接受眼部手術？","請停止拍攝並尋求眼科醫師評估。"],
+    ["目前是否配戴隱形眼鏡？","請摘除隱形眼鏡後再測。"],
+    ["最近30分鐘內是否使用過眼藥水？","請於最後一次點藥後至少等待30分鐘再測，勿自行停用處方藥。"]
+  ];
+  function checkTriage() {
+    const answers = triageQuestions.map((_, i) => document.querySelector('input[name="triage-'+i+'"]:checked')?.value);
+    const blocked = answers.findIndex(v => v === "yes");
+    const message = blocked >= 0 ? triageQuestions[blocked][1] : answers.every(v => v === "no") ? "" : "請先回答全部三個診前預檢問題。";
+    $("triage-status").textContent = message || "預檢完成，可拍照或上傳。";
+    return !message;
+  }
+  function setupTriage() {
+    const panel = document.createElement("fieldset");
+    panel.style.cssText = "padding:16px;margin:16px 0;border:1px solid #aaa;border-radius:12px";
+    panel.innerHTML = '<legend>3 秒診前預檢</legend>' + triageQuestions.map(([q],i) => '<p>'+q+'</p><label><input type="radio" name="triage-'+i+'" value="yes"> 是</label>　<label><input type="radio" name="triage-'+i+'" value="no"> 否</label>').join("") + '<p id="triage-status" role="status"></p><a href="#health">就醫資訊與附近診所</a>';
+    document.querySelector(".camera-frame").before(panel);
+    function refresh() {
+      const ok = checkTriage();
+      $("start-camera").disabled = !ok || !!stream;
+      $("image-upload").disabled = !ok;
+      if (!ok) {
+        stopCamera();
+        clearPreview();
+        $("start-camera").disabled = true;
+      }
+    }
+    panel.addEventListener("change", refresh);
+    refresh();
+  }
+
   function setupNearbyMap() {
     const link = $("nearby-eye-clinics");
     if (!link) return;
-    link.addEventListener("click", event => {
-      event.preventDefault();
-      const base = "https://www.google.com/maps/search/?api=1&query=眼科診所";
-      const mapWindow = window.open(base, "_blank");
-      if (!navigator.geolocation || !mapWindow) return;
-      link.textContent = "正在取得位置…";
-      navigator.geolocation.getCurrentPosition(position => {
-        const { latitude, longitude } = position.coords;
-        mapWindow.location.href = base + "&center=" + latitude + "," + longitude + "&zoom=14";
-        link.textContent = "在 Google Maps 搜尋附近眼科診所";
+    link.removeAttribute("href");
+    link.setAttribute("role","button");
+    link.tabIndex = 0;
+    const dialog = document.createElement("dialog");
+    dialog.innerHTML = '<div class="dialog-content"><h2>是否同意共享目前位置？</h2><p>同意後才會取得本次位置，並將座標提供給 Google Maps 搜尋附近眼科診所。本網站不儲存座標。</p><button type="button" id="map-allow" class="btn btn-primary">同意並定位</button> <button type="button" id="map-deny" class="btn btn-light">暫不同意</button><p id="map-status" role="status"></p><label>或手動輸入地區（不需定位）<input id="map-area" type="text" placeholder="例如：台北市大安區"></label><button type="button" id="map-manual" class="btn btn-light">搜尋地區</button><p><a id="map-result" target="_blank" rel="noopener noreferrer" hidden>開啟附近眼科診所地圖</a></p></div>';
+    document.body.append(dialog);
+    let request = 0;
+    const status = $("map-status"), result = $("map-result");
+    function reset() { request++; result.hidden = true; result.removeAttribute("href"); status.textContent = ""; $("map-allow").disabled = false; }
+    function show() { reset(); dialog.showModal(); }
+    function ready(query) {
+      result.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+      result.hidden = false;
+      status.textContent = "搜尋已準備完成，請開啟地圖查看。";
+    }
+    link.addEventListener("click", e => { e.preventDefault(); show(); });
+    link.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); } });
+    $("map-deny").onclick = () => { reset(); dialog.close(); };
+    dialog.addEventListener("close", reset);
+    $("map-manual").onclick = () => {
+      reset();
+      const area = $("map-area").value.trim();
+      if (!area) { status.textContent = "請輸入地區。"; return; }
+      ready(area + " 眼科診所");
+    };
+    $("map-allow").onclick = () => {
+      reset();
+      const token = request;
+      if (!navigator.geolocation) { status.textContent = "瀏覽器不支援定位，請手動輸入地區。"; return; }
+      $("map-allow").disabled = true;
+      status.textContent = "正在取得目前位置…";
+      navigator.geolocation.getCurrentPosition(({coords}) => {
+        if (token !== request || !dialog.open) return;
+        $("map-allow").disabled = false;
+        ready("眼科診所 near " + coords.latitude + "," + coords.longitude);
       }, () => {
-        link.textContent = "在 Google Maps 搜尋附近眼科診所";
-      }, { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
-    });
+        if (token !== request || !dialog.open) return;
+        $("map-allow").disabled = false;
+        status.textContent = "無法取得位置，請確認定位權限或手動輸入地區。";
+      }, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    };
   }
 
   function setupConsent() {
@@ -420,7 +485,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    setupConsent(); setupNavigation(); setupPrivacyDialog();
+    setupConsent(); setupNavigation(); setupPrivacyDialog(); setupTriage();
     $("start-camera").addEventListener("click", startCamera);
     $("take-photo").addEventListener("click", takePhoto);
     $("stop-camera").addEventListener("click", stopCamera);
