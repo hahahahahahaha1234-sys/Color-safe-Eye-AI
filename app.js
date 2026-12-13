@@ -308,30 +308,57 @@
     ["目前是否配戴隱形眼鏡？","請摘除隱形眼鏡後再測。"],
     ["最近30分鐘內是否使用過眼藥水？","請於最後一次點藥後至少等待30分鐘再測，勿自行停用處方藥。"]
   ];
-  function checkTriage() {
+  let triageConfirmed = false;
+  function checkTriage(requireConfirmation = true) {
     const answers = triageQuestions.map((_, i) => document.querySelector('input[name="triage-'+i+'"]:checked')?.value);
     const blocked = answers.findIndex(v => v === "yes");
-    const message = blocked >= 0 ? triageQuestions[blocked][1] : answers.every(v => v === "no") ? "" : "請先回答全部三個診前預檢問題。";
+    const message = blocked >= 0 ? triageQuestions[blocked][1] : answers.every(v => v === "no") ? (requireConfirmation && !triageConfirmed ? "請按確認並開始檢測。" : "") : "請先回答全部三個診前預檢問題。";
     $("triage-status").textContent = message || "預檢完成，可拍照或上傳。";
     return !message;
   }
   function setupTriage() {
-    const panel = document.createElement("fieldset");
-    panel.style.cssText = "padding:16px;margin:16px 0;border:1px solid #aaa;border-radius:12px";
-    panel.innerHTML = '<legend>3 秒診前預檢</legend>' + triageQuestions.map(([q],i) => '<p>'+q+'</p><label><input type="radio" name="triage-'+i+'" value="yes"> 是</label>　<label><input type="radio" name="triage-'+i+'" value="no"> 否</label>').join("") + '<p id="triage-status" role="status"></p><a href="#health">就醫資訊與附近診所</a>';
-    document.querySelector(".camera-frame").before(panel);
-    function refresh() {
-      const ok = checkTriage();
-      $("start-camera").disabled = !ok || !!stream;
-      $("image-upload").disabled = !ok;
-      if (!ok) {
-        stopCamera();
-        clearPreview();
-        $("start-camera").disabled = true;
-      }
+    const form = document.createElement("form");
+    form.className = "panel";
+    form.id = "triage-form";
+    form.innerHTML = '<h3>三秒診前預檢</h3><p>請依目前狀況回答全部三題。</p>' + triageQuestions.map(([q],i) => '<fieldset style="margin:12px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>'+(i+1)+'. '+q+'</legend><label><input required type="radio" name="triage-'+i+'" value="yes"> 是</label>　<label><input required type="radio" name="triage-'+i+'" value="no"> 否</label></fieldset>').join("") + '<button type="submit" class="btn btn-primary">確認並開始檢測</button><p id="triage-status" role="status"></p><a href="#health">就醫資訊與附近診所</a>';
+    document.querySelector(".camera-frame").before(form);
+    function lock() {
+      triageConfirmed = false;
+      stopCamera();
+      clearPreview();
+      $("start-camera").disabled = true;
+      $("image-upload").disabled = true;
+      checkTriage();
     }
-    panel.addEventListener("change", refresh);
-    refresh();
+    form.addEventListener("change", lock);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      triageConfirmed = checkTriage(false);
+      $("start-camera").disabled = !triageConfirmed || !!stream;
+      $("image-upload").disabled = !triageConfirmed;
+      checkTriage();
+    });
+    lock();
+  }
+
+  function setupFeedback() {
+    const form = $("feedback-form");
+    if (!form) return;
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      const status = $("feedback-status");
+      try {
+        const key = "colorsafe-feedback-v1";
+        const records = JSON.parse(localStorage.getItem(key) || "[]");
+        records.push({...data, createdAt: new Date().toISOString()});
+        localStorage.setItem(key, JSON.stringify(records));
+        form.reset();
+        status.textContent = "謝謝您的回饋！已儲存在此瀏覽器，尚未傳送給研究團隊。";
+      } catch (error) {
+        status.textContent = "無法儲存回饋，請確認瀏覽器儲存權限。";
+      }
+    });
   }
 
   function setupNearbyMap() {
@@ -400,13 +427,14 @@
       analysis: ["analysis"],
       report: ["report"],
       history: ["history"],
+      feedback: ["feedback"],
       health: ["health"],
       research: ["research", "scenarios", "future", "competition", "swot"],
       about: ["about", "references"]
     };
     const labels = {
       home: "首頁", guide: "使用說明", analysis: "影像紀錄", report: "分析報告",
-      history: "歷史紀錄", health: "健康資訊", research: "研究專題", about: "關於我們"
+      history: "歷史紀錄", feedback: "使用體驗回饋", health: "健康資訊", research: "研究專題", about: "關於我們"
     };
     Object.entries(pages).forEach(([key, ids]) => {
       const panel = document.createElement("div");
@@ -486,7 +514,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    setupConsent(); setupNavigation(); setupPrivacyDialog(); setupTriage();
+    setupConsent(); setupNavigation(); setupPrivacyDialog(); setupTriage(); setupFeedback();
     $("start-camera").addEventListener("click", startCamera);
     $("take-photo").addEventListener("click", takePhoto);
     $("stop-camera").addEventListener("click", stopCamera);
