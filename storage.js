@@ -1,63 +1,97 @@
-/* 本機歷史紀錄。使用 IndexedDB 儲存影像，不會主動上傳雲端。 */
+/* Supabase 私人雲端影像紀錄。必須啟用 Auth、RLS 與 private Storage bucket。 */
 (function () {
-  const DB_NAME = "colorsafe-eye-ai";
-  const STORE = "records";
-  let dbPromise;
-
-  function openDB() {
-    if (!("indexedDB" in window)) return Promise.reject(new Error("此瀏覽器不支援 IndexedDB"));
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE)) {
-          const store = db.createObjectStore(STORE, { keyPath: "id", autoIncrement: true });
-          store.createIndex("createdAt", "createdAt");
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    return dbPromise;
+  let client = null;
+  let currentUser = null;
+  function getClient() {
+    if (client) return client;
+    if (!window.supabase || !window.COLORSAFE_SUPABASE_URL || !window.COLORSAFE_SUPABASE_ANON_KEY) {
+      throw new Error("尚未設定 Supabase。請先完成 supabase-config.js 與資料庫設定。");
+    }
+    client = window.supabase.createClient(window.COLORSAFE_SUPABASE_URL, window.COLORSAFE_SUPABASE_ANON_KEY);
+    return client;
   }
-
+  async function getUser() {
+    const { data, error } = await getClient().auth.getUser();
+    if (error) throw error;
+    currentUser = data.user;
+    return currentUser;
+  }
   async function addRecord(record) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readwrite");
-      const req = tx.objectStore(STORE).add(record);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    const user = await getUser();
+    if (!user) throw new Error("請先登入，才能將紀錄同步到帳號。");
+    const db = getClient();
+    const path = user.id + "/" + crypto.randomUUID() + ".jpg";
+    const response = await fetch(record.imageData);
+    const blob = await response.blob();
+    const { error: uploadError } = await db.storage.from("eye-images").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+    if (uploadError) throw uploadError;
+    const { data, error } = await db.from("eye_records").insert({
+      user_id: user.id, source_name: record.sourceName, quality: record.quality,
+      calibration: record.calibration, device: record.device,
+      capture_conditions: record.captureConditions, algorithm_version: record.algorithmVersion,
+      image_path: path, created_at: new Date(record.createdAt).toISOString()
+    }).select().single();
+    if (error) {
+      await db.storage.from("eye-images").remove([path]);
+      throw error;
+    }
+    return { ...record, id: data.id, userId: user.id };
   }
-
   async function getRecords() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const req = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
-      req.onsuccess = () => resolve((req.result || []).sort((a,b) => b.createdAt - a.createdAt));
-      req.onerror = () => reject(req.error);
-    });
+    await getUser();
+    const db = getClient();
+    const { data, error } = await db.from("eye_records").select("*").order("created_at", { ascending: false });
+    if (error) throw error;
+    return await Promise.all((data || []).map(async row => {
+      const { data: signed, error: signedError } = await db.storage.from("eye-images").createSignedUrl(row.image_path, 300);
+      if (signedError) throw signedError;
+      return {
+        id: row.id, createdAt: new Date(row.created_at).getTime(), sourceName: row.source_name,
+        quality: row.quality, calibration: row.calibration, imageUrl: signed.signedUrl,
+        imagePath: row.image_path
+      };
+    }));
   }
-
   async function deleteRecord(id) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const req = db.transaction(STORE, "readwrite").objectStore(STORE).delete(Number(id));
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
+    const db = getClient();
+    const { data, error } = await db.from("eye_records").select("image_path").eq("id", id).single();
+    if (error) throw error;
+    const { error: removeError } = await db.storage.from("eye-images").remove([data.image_path]);
+    if (removeError) throw removeError;
+    const { error: deleteError } = await db.from("eye_records").delete().eq("id", id);
+    if (deleteError) throw deleteError;
   }
-
   async function clearRecords() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const req = db.transaction(STORE, "readwrite").objectStore(STORE).clear();
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
+    const records = await getRecords();
+    for (const record of records) await deleteRecord(record.id);
   }
-
-  window.ColorSafeStorage = { addRecord, getRecords, deleteRecord, clearRecords };
+  async function signUp(email, password) {
+    const { data, error } = await getClient().auth.signUp({ email, password });
+    if (error) throw error;
+    return data;
+  }
+  async function signIn(email, password) {
+    const { data, error } = await getClient().auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    return data;
+  }
+  async function signOut() {
+    const { error } = await getClient().auth.signOut();
+    if (error) throw error;
+    currentUser = null;
+  }
+  async function onAuthStateChange(callback) {
+    const db = getClient();
+    const { data } = db.auth.onAuthStateChange((event, session) => {
+      currentUser = session?.user || null;
+      callback(event, currentUser);
+    });
+    const user = await getUser();
+    callback("INITIAL_SESSION", user);
+    return () => data.subscription.unsubscribe();
+  }
+  function isConfigured() {
+    return Boolean(window.supabase && window.COLORSAFE_SUPABASE_URL && window.COLORSAFE_SUPABASE_ANON_KEY);
+  }
+  window.ColorSafeStorage = { addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signOut, onAuthStateChange, isConfigured };
 })();
