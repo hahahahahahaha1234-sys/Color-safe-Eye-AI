@@ -95,6 +95,8 @@ window.ColorCare = (() => {
     const names = new Set([self, ...all.map((r) => r.member), selected]);
     $("member").replaceChildren(...Array.from(names, (n) => new Option(n, n)));
     $("member").value = selected;
+    $("history-member").replaceChildren(...Array.from(names, n=>new Option(n,n)));
+    $("history-member").value = selected;
   }
   // Only opt-in guest records persist. Never migrate guest data into a login.
   async function local(method, arg) {
@@ -169,7 +171,7 @@ window.ColorCare = (() => {
       " · " +
       date(r.createdAt) +
       "。" +
-      note() +
+      (user ? "已儲存至雲端帳號 "+user.email+"。" : note()) +
       (r.quality.startsWith("通過") ? "" : " 照片品質不足，建議重拍。") +
       " 照片無法排除疾病。";
     speak("照片已儲存。");
@@ -285,7 +287,10 @@ window.ColorCare = (() => {
       $("review-reminder").hidden = mode === "clinic";
       review(ticket).catch((error) => {
         if (ticket !== epoch) return;
-        if (mode !== "clinic") return status("讀取失敗，請檢查連線及授權設定。");
+        if (mode !== "clinic") {
+          $("access").append(button("重新讀取",()=>page("review")));
+          return status(error?.code==="42501" ? "帳號沒有讀取紀錄的權限，請管理員檢查 eye_records。" : "未能連線讀取紀錄，請重試。");
+        }
         const messages = {
           PGRST205:"醫療授權資料表尚未就緒，請管理員檢查 care-sharing.sql。",
           "42P01":"醫療授權資料表尚未建立，請管理員檢查 care-sharing.sql。",
@@ -303,6 +308,8 @@ window.ColorCare = (() => {
     if(current==="review") resetView();
     $("member").replaceChildren(new Option(self, self));
     $("history-list").replaceChildren();
+    $("history-member").replaceChildren();
+    $("history-status").textContent = "";
     clearDiary();
     api.reset();
     refresh();
@@ -352,6 +359,10 @@ window.ColorCare = (() => {
       prefs.setItem("care-keep", $("keep").checked ? "yes" : "no");
       refresh();
       api.renderHistory();
+    };
+    $("history-member").onchange = () => {
+      $("member").value = $("history-member").value;
+      $("member").onchange();
     };
     $("member").onchange = () => {
       api.reset();
@@ -435,7 +446,7 @@ window.ColorCare = (() => {
         : member() + (mode === "visit" ? " · 就醫分享" : " · 照片日記");
     if (mode === "clinic") {
       if (!user) {
-        box.append(node("p","請使用經管理員核實的醫療帳號登入。"), login());
+        box.append(node("p","登入經核實的醫療帳號後，這裡會顯示您的醫師邀請碼和 QR Code。"), login());
         return;
       }
       const exit = button("登出", async () => {
@@ -460,17 +471,35 @@ window.ColorCare = (() => {
       );
       if (ticket !== epoch) return;
       if (!clinician) {
-        status("此帳號沒有醫療人員權限。請切換帳號或使用家庭版。");
+        box.append(node("h2","醫師邀請碼 · 尚未核發"),
+          node("p","請管理員核實您的醫師身分，並將此帳號加入 care_clinicians。完成後再按下方按鈕。"),
+          button("重新確認醫師資格",()=>openReview("clinic")));
+        status("此帳號尚無醫療人員權限。請確認登入的信箱。");
         return;
       }
       status("");
       const url =
         location.origin + location.pathname + "#invite=" + clinician.code;
+      const code = node("p",clinician.code);
+      code.id = "doctor-invite-code";
+      code.style.overflowWrap = "anywhere";
+      code.style.userSelect = "all";
+      const feedback = node("p");
+      feedback.setAttribute("role","status");
+      const copy = async (value,label) => {
+        try {
+          await navigator.clipboard.writeText(value);
+          feedback.textContent = label+"已複製。";
+        } catch { feedback.textContent = "請長按或選取上方邀請碼，手動複製。"; }
+      };
       box.append(
-        node("h2", clinician.label),
-        node("p", "請患者在家庭版輸入邀請碼，或傳送下方邀請網址讓對方確認。"),
-        node("p", clinician.code),
-        button("複製邀請網址", () => navigator.clipboard.writeText(url)),
+        node("h2", "我的醫師邀請碼"),
+        node("p", clinician.label),
+        code,
+        button("複製醫師邀請碼", () => copy(clinician.code,"邀請碼")),
+        button("複製邀請網址", () => copy(url,"邀請網址")),
+        feedback,
+        node("p", "請患者在家庭版按「給醫師看我的紀錄」，貼上邀請碼或掃描 QR Code，核對身分後授權。"),
         button("更新授權清單", () => openReview("clinic")),
       );
       if (window.qrcode) {
@@ -541,8 +570,26 @@ window.ColorCare = (() => {
       return sharing(box,ticket,false);
     }
     if (ticket !== epoch) return;
-    show(all.filter((r) => r.member === member()));
+    members(all);
+    const selected = all.filter(r=>r.member===member());
+    if (user) {
+      box.append(node("p","雲端帳號 "+user.email+" · 共 "+all.length+" 筆，目前成員 "+selected.length+" 筆"),
+        button("重新讀取雲端紀錄",()=>page("review")));
+      if (!all.length) box.append(node("p","此帳號沒有讀到雲端紀錄。請核對原裝置的登入信箱，訪客紀錄只留在原瀏覽器。"));
+    }
+    if ($("member").options.length>1) {
+      const picker = select("切換紀錄成員",Array.from($("member").options,o=>[o.value,o.value+"（"+all.filter(r=>r.member===o.value).length+" 筆）"]));
+      picker.value=member();
+      picker.onchange=()=>{
+        $("member").value=picker.value;
+        $("member").onchange();
+        openReview(mode);
+      };
+      box.append("查看成員 ",picker);
+    }
+    show(selected);
     if (mode === "personal") {
+      if (user) localRecovery(box,ticket,all);
       box.append(
         button("管理或刪除照片", () => api.go("history")),
         button("給醫師看", () => openReview("visit")),
@@ -563,6 +610,36 @@ window.ColorCare = (() => {
           box.append(node("p", "雲端授權尚未啟用或連線失敗，仍可在本機檢視。"));
       });
     }
+  }
+  function localRecovery(box,ticket,all) {
+    const panel = node("div");
+    box.append(button("找回這台裝置的訪客照片",async()=>{
+      if (ticket!==epoch || !confirm("只在自己的裝置操作。確認這些訪客紀錄是您的或已取得本人同意，再查看清單。")) return;
+      const localRows = await guests();
+      if (ticket!==epoch) return;
+      panel.replaceChildren(node("p",localRows.length
+        ? "請核對日期和成員，逐筆選擇要複製的紀錄。原始照片會保留。"
+        : "找不到可用的訪客紀錄。請在原裝置、原瀏覽器查看。若曾隱藏裝置紀錄，請先登出並勾選保留訪客紀錄。"));
+      for (const r of localRows) {
+        const item = node("div");
+        const label = r.member+" · "+date(r.createdAt);
+        item.append(node("p",label));
+        if(all.some(x=>x.member===r.member && x.createdAt===r.createdAt)) {
+          item.append(node("p","帳號已有同成員、同時間紀錄。"));
+        } else {
+          item.append(button("複製到我的帳號",async()=>{
+            if(ticket!==epoch || !confirm("確認將「"+label+"」的照片、日記及量測複製至 "+user.email+"？符合既有授權範圍的醫師也可能讀取。")) return;
+            const saved = await store.addRecord(r,user.id);
+            if(ticket!==epoch) return;
+            all.push(saved);
+            members(all);
+            show(all.filter(x=>x.member===member()).sort((a,b)=>b.createdAt-a.createdAt));
+            item.replaceChildren(node("p",label+" 已複製到帳號，請按「重新讀取雲端紀錄」核對。"));
+          }));
+        }
+        panel.append(item);
+      }
+    }),panel);
   }
   async function sharing(box, ticket, allowNew=true) {
     const db = store.getClient();
@@ -644,9 +721,7 @@ window.ColorCare = (() => {
         }
         const duration = select("授權期限", [
           [15, "本次看診（15 分鐘）"],
-          [1440, "一天"],
-          [10080, "7 天"],
-          [43200, "30 天"],
+          ...[1,2,3,4].map(week => [week*10080,week*7+" 天（"+week+" 週）"]),
         ]);
         const future = node("input");
         future.type = "checkbox";
@@ -775,11 +850,20 @@ window.ColorCare = (() => {
     );
     return lines.filter(Boolean).join("\n");
   }
+  function setPhoto(img,r) {
+    const unavailable = () => {
+      img.alt = "照片暫時無法載入，請重新整理。";
+      img.removeAttribute("src");
+    };
+    img.onerror = unavailable;
+    img.alt = date(r.createdAt) + " 眼部裁切照片";
+    if (r.imageUrl || r.imageData) img.src = r.imageUrl || r.imageData;
+    else unavailable();
+  }
   function photo(r, full) {
     const card = node("article", null, "box");
     const img = node("img");
-    img.src = r.imageUrl || r.imageData;
-    img.alt = date(r.createdAt) + " 眼部裁切照片";
+    setPhoto(img,r);
     const frame = node("figure");
     const layer = node("div");
     layer.className = "photo-layer";
@@ -967,6 +1051,7 @@ window.ColorCare = (() => {
     afterLogin,
     account,
     members,
+    setPhoto,
     member,
     diary,
     summary,

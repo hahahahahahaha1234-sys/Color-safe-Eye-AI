@@ -237,21 +237,30 @@
 
   async function renderHistory() {
     const host = $("history-list");
+    const summary = $("history-status");
+    const owner=currentUser?.id;
+    const ticket=++historyRequest;
+    summary.textContent = owner ? "正在讀取雲端紀錄…" : "正在讀取訪客紀錄…";
+    host.replaceChildren();
     try {
-      const owner=currentUser?.id;
-      const ticket=++historyRequest;
       const all = owner ? await ColorSafeStorage.getRecords() : await care.guests();
       if(ticket!==historyRequest||owner!==currentUser?.id)return;
       care.members(all);
       const records = all.filter(r=>r.member===care.member());
       if(owner!==currentUser?.id)return;
-      if (!records.length) { host.innerHTML = '<p class="empty-state">目前尚無影像紀錄。</p>'; return; }
+      summary.textContent = (owner ? "雲端帳號 "+currentUser.email : "本機訪客")+
+        " · 共 "+all.length+" 筆，「"+care.member()+"」有 "+records.length+" 筆。";
+      if (!records.length) {
+        host.textContent = all.length ? "其他成員有紀錄，請切換上方成員。" :
+          owner ? "請確認原裝置使用相同登入信箱。訪客照片只在原瀏覽器保存。" : "請登入拍照時使用的帳號查看雲端紀錄。";
+        return;
+      }
       host.innerHTML = "";
       records.forEach(record => {
         const card = document.createElement("article");
         card.className = "history-item";
         const img = document.createElement("img");
-        img.src = record.imageUrl || record.imageData; img.alt = "歷史眼部影像";
+        care.setPhoto(img,record);
         const title = document.createElement("h3");
         title.textContent = new Date(record.createdAt).toLocaleString("zh-TW");
         const p = document.createElement("p");
@@ -268,7 +277,8 @@
         card.append(img,title,p,detail,del); host.append(card);
       });
     } catch (e) {
-      host.innerHTML = '<p class="empty-state">無法讀取紀錄，請重新登入或檢查裝置儲存設定。</p>';
+      if(ticket!==historyRequest || owner!==currentUser?.id)return;
+      summary.textContent = e.code==="42501" ? "讀取權限不足，請管理員檢查 eye_records。" : "無法讀取紀錄，請檢查連線並重新整理。";
     }
   }
 

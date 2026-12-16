@@ -10,17 +10,17 @@
   <script id="auth-sdk" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
   <script src="supabase-config.js" defer></script>
   <script src="content.js" defer></script>
-  <script src="storage.js?v=20261217a" defer></script>
+  <script src="storage.js?v=20261217b" defer></script>
   <script src="modules/eye-analyzer.js" defer></script>
   <script src="analysis.js?v=20261217a" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
   <link rel="stylesheet" href="ocean.css?v=20261216h">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=20261217a" defer></script>
+  <script src="care.js?v=20261217b" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
-  <script src="app.js?v=20261217a" defer></script>
+  <script src="app.js?v=20261217b" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -90,7 +90,7 @@
       </div>
       <div class="pair">
         <button class="entry" id="personal">個人與家庭版<span>幫自己或家人拍照、寫日記</span><b>開始記錄　→</b></button>
-        <button class="entry" id="professional">醫療專業版<span>登入後查看患者授權的紀錄</span><b>進入醫療端　→</b></button>
+        <button class="entry" id="professional">醫療專業版<span>登入後取得醫師邀請碼、查看授權紀錄</span><b>進入醫療端　→</b></button>
       </div>
       <p class="welcome">僅供紀錄與研究，無法診斷或排除疾病。</p>
     </section>
@@ -121,7 +121,7 @@
       <button class="reminder-open" id="review-reminder" type="button" aria-haspopup="dialog">每日提醒</button>
       <div id="access" class="box"></div>
       <div id="tools">
-        <label>顯示範圍 <select id="period"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option><option value="0" selected>全部紀錄</option><option value="-1">自訂日期</option></select></label>
+        <label>顯示範圍 <select id="period"><option value="7">近 7 天（1 週）</option><option value="14">近 14 天（2 週）</option><option value="21">近 21 天（3 週）</option><option value="28">近 28 天（4 週）</option><option value="0" selected>全部紀錄</option><option value="-1">自訂日期</option></select></label>
         <div id="dates" hidden><label>從 <input id="from" type="date"></label><label>到 <input id="to" type="date"></label></div>
         <button id="print">列印 / 存成 PDF</button> <button id="csv">匯出 CSV</button>
         <button id="end-review">結束檢視</button>
@@ -293,6 +293,7 @@
     <section id="history" class="page-section">
       <div class="section-heading"><p class="eyebrow">LOCAL IMAGE RECORDS</p><h2>歷史紀錄</h2><p>登入後，影像與歷史紀錄會同步至你的私人帳號；尚未設定雲端服務時，將無法使用跨裝置同步。請勿在共用裝置上保存敏感影像。</p></div>
       <div class="button-row"><button type="button" class="btn btn-outline reminder-open" aria-haspopup="dialog">每日提醒</button><button id="history-trend" class="btn btn-outline">看個人影像趨勢</button><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除此人的紀錄</button></div>
+      <p id="history-status" role="status"></p><label>查看成員 <select id="history-member"></select></label>
       <div id="history-list" class="history-grid"><p class="empty-state">目前尚無影像紀錄。</p></div>
     </section>
 

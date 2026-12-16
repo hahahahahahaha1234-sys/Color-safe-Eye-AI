@@ -119,6 +119,8 @@ with sync_playwright() as w:
         expect(p.locator("#access")).to_contain_text("user@example.com")
         if verified:
             expect(p.locator("#access")).to_contain_text("測試醫師")
+            expect(p.locator("#doctor-invite-code")).to_have_text("test")
+            expect(p.get_by_role("button",name="複製醫師邀請碼")).to_be_visible()
         else:
             expect(p.locator("#review-status")).to_contain_text("care-sharing.sql")
         p.click("#clinic-logout")

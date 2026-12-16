@@ -34,6 +34,8 @@ with sync_playwright() as w:
     p.click("#visit")
     p.fill("#access input","token")
     p.get_by_text("確認醫師",exact=True).click()
+    assert p.locator("#period option").evaluate_all("opts=>opts.map(o=>o.value)")[:4]==["7","14","21","28"]
+    assert p.get_by_label("授權期限",exact=True).locator("option").evaluate_all("opts=>opts.map(o=>o.value)")==["15","10080","20160","30240","40320"]
     p.get_by_label("授權期限",exact=True).select_option("10080")
     assert not p.is_checked("#access input[type=checkbox]")
     p.get_by_text("同意分享所選範圍").click()

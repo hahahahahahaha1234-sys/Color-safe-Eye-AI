@@ -55,11 +55,16 @@
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
     return await Promise.all((data || []).filter(row=>!link || (row.analysis_report?.member??"我自己")===link.member).map(async row => {
-      const { data: signed, error: signedError } = await db.storage.from("eye-images").createSignedUrl(row.image_path, link ? Math.max(1,Math.min(60,Math.floor((Date.parse(link.expires)-Date.now())/1000))) : 300);
-      if (signedError) throw signedError;
+      // A missing file must not hide the other records or their member names.
+      let imageUrl = null;
+      try {
+        const ttl = link ? Math.max(1,Math.min(60,Math.floor((Date.parse(link.expires)-Date.now())/1000))) : 300;
+        const signed = await db.storage.from("eye-images").createSignedUrl(row.image_path,ttl);
+        if (!signed.error) imageUrl = signed.data?.signedUrl;
+      } catch { /* keep the dated record available for retry */ }
       return {
         id: row.id, createdAt: new Date(row.created_at).getTime(), sourceName: row.source_name,
-        quality: row.quality, calibration: row.calibration, imageUrl: signed.signedUrl,
+        quality: row.quality, calibration: row.calibration, imageUrl,
         device:row.device, algorithmVersion:row.algorithm_version,
         imagePath: row.image_path, captureConditions:row.capture_conditions,
         member: row.analysis_report?.member ?? "我自己", diary: row.analysis_report?.diary,
