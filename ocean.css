@@ -7,69 +7,72 @@
 }
 :root {
   --kai: "ColorSafe Kai","標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;
-  --sea: #c9eaff;
-  --aqua: #bcefe9;
-  --leaf: #d8f5cf;
-  --ink: #113c51;
-  --muted: #385e6e;
-  --teal: #156c73;
-  --teal-dark: #105360;
-  --deep: #106260;
-  --pale: #ecf9ff;
-  --mint: #e1f9db;
-  --line: #acd4da;
-  --shadow: 0 8px 24px rgba(21,91,120,.08);
-  --coast: linear-gradient(125deg,#d9f1ff 5%,#dcf8f6 57%,#e8fbe1 100%);
+  --ink: #193c50;
+  --muted: #466273;
+  --teal: #146961;
+  --teal-dark: #0d5753;
+  --deep: var(--teal);
+  --pale: #f3f9fc;
+  --sea: #e2f2fb;
+  --mint: var(--sea);
+  --line: #cddfe8;
+  --control: #718f9e;
+  --shadow: 0 5px 16px rgba(28,70,90,.05);
 }
 body,button,input,select,textarea,option,dialog {font-family:var(--kai)}
 input::file-selector-button {font:inherit}
-body {background:var(--coast);min-height:100vh}
+body {background:var(--pale);min-height:100vh}
 body .site-header, body.simple .site-header {
-  background:linear-gradient(105deg,#f5fcff,#d9f1ff 55%,#d6f6ef);
+  background:white;
   border-bottom-color:var(--line);
+  box-shadow:none;
 }
 .site-logo,.intro-logo {border-radius:16px;filter:brightness(1.065)}
 .brand strong {font-size:1.13rem}
 .brand small {color:var(--muted);font-size:.83rem}
 .nav-link {font-size:1.02rem;color:var(--ink);padding-inline:10px}
-.nav-link.active,.nav-link:hover,.menu-toggle {background:var(--aqua);border-color:#82c4c1;color:var(--ink)}
-.consent-screen {background:var(--coast)}
+.nav-link.active,.nav-link:hover,.menu-toggle {background:var(--sea);border-color:var(--line);color:var(--ink)}
+.consent-screen {background:var(--pale)}
 .consent-card, #reminder-dialog, .privacy-dialog, dialog {
-  background:#faffff;color:var(--ink);border:1px solid var(--line);
-  box-shadow:0 16px 54px #206e8721;
+  background:white;color:var(--ink);border:1px solid var(--line);
+  box-shadow:var(--shadow);
 }
-.legal-panel,.soft-section,.hero-section {background:linear-gradient(120deg,#e3f5ff,#edfff5)}
-.legal-panel h2,.lead,.small-note,.notice-line,.caution-text,.number {color:var(--teal-dark)}
-.care #personal, #choice #professional, #family .pair button {
-  color:var(--ink);border:2px solid #5993a6;
+.legal-panel,.soft-section,.hero-section,.hero-visual {background:var(--pale)}
+.legal-panel h2,.lead,.small-note,.notice-line,.caution-text,.number {color:var(--muted)}
+.care,.care button,.simple .btn {color:var(--ink)}
+.care button,.simple .btn,.btn-outline,.btn-light {
+  background:white;border-color:var(--control);color:var(--ink);
 }
-.care #personal, #family #capture {background:var(--sea)}
-#choice #professional, #family #past {background:var(--aqua);border-color:#4b938e}
-#family #visit,.care .reminder-open {background:var(--leaf);border-color:#628f74}
-#family #clinics {background:#e5f7ff}
-#choice .entry b {color:#104c5b}
-#choice .entry:hover,#family .pair button:hover,.care .reminder-open:hover {
-  border-color:var(--deep);box-shadow:0 5px 18px #12647b25;filter:saturate(1.35);
+.care button:hover,.simple .btn:hover,.btn-outline:hover,.btn-light:hover {
+  background:var(--sea);color:var(--ink);
 }
-.box,.panel,.metric-card,.info-card,.history-item,.steps-grid article,.scenario-card {
-  background:#fbfeff;border-color:var(--line);
+#choice .entry {
+  color:var(--ink);background:white;
+  border:2px solid #a2bfce;box-shadow:var(--shadow);
 }
-#family .box,.hero-visual,.intro-strip div {background:linear-gradient(120deg,#fbfeff,#eaf9ff)}
-#hint,.goal-banner,.steps-grid b,.flow-line span,.tag,.sdg-card,#reminder-status {
-  background:var(--leaf);color:#184938;
+#choice .entry span {color:var(--muted)}
+#choice .entry b {color:var(--teal)}
+#choice .entry:is(:hover,:focus-visible) {
+  border-color:var(--teal);background:var(--sea);
 }
-#triage-form fieldset, .status-message, thead th {background:#e4f6ff;color:var(--ink)}
-#triage-form fieldset:nth-of-type(2),.btn-light,.simple .btn-light {background:#dff8f6}
-#triage-form fieldset:nth-of-type(3) {background:#e9fae6}
-.camera-frame {background:#e5f6ff;border-color:#659bb1}
-.btn-primary, .simple .btn-primary,.care .primary, #reminder-dialog .primary {
-  color:var(--ink);background:var(--aqua);border:2px solid #448781;
+.box,.panel,.metric-card,.info-card,.history-item,.steps-grid article,.scenario-card,.intro-strip div {
+  background:white;border-color:var(--line);
 }
-.simple #analysis .btn-primary,.simple #account .btn-primary {color:var(--ink)}
-.btn-primary:hover,.simple .btn-primary:hover,.care .primary:hover {background:#a3e6dd;color:var(--ink)}
-.btn-outline,.simple .btn-outline {background:#e4f5ff;border-color:#528da5;color:var(--ink)}
-.site-footer {background:linear-gradient(110deg,var(--sea),var(--aqua),var(--leaf))}
-.site-footer,.site-footer p,.footer-links a {color:var(--ink)}
+#hint,.goal-banner,.steps-grid b,.flow-line span,.tag,.sdg-card,#reminder-status,
+.status-message,thead th,#auth-message:not(.auth-error) {
+  background:var(--sea);color:var(--ink);
+}
+#triage-form fieldset {background:white;border-color:var(--line)}
+#triage-form fieldset:focus-within {background:var(--pale);border-color:var(--control)}
+.camera-frame {background:var(--pale);border-color:var(--control)}
+.btn-primary,.simple .btn-primary,.care .primary,#reminder-dialog .primary {
+  background:var(--teal);border:2px solid var(--teal);color:white;
+}
+.btn-primary:hover,.simple .btn-primary:hover,.care .primary:hover,#reminder-dialog .primary:hover {
+  background:var(--teal-dark);border-color:var(--teal-dark);color:white;
+}
+.site-footer {background:white;border-top:1px solid var(--line)}
+.site-footer,.site-footer p,.footer-links a {color:var(--muted)}
 .footer-links a {text-decoration:underline}
 @media(max-width:380px){
   .brand strong {font-size:.95rem}
@@ -95,7 +98,7 @@ body .site-header, body.simple .site-header {
   content:"";display:block;width:26px;height:26px;margin:4px;
   border-radius:50%;background:#476273;
 }
-#reminder-enabled:checked {background:#146862;border-color:#146862}
+#reminder-enabled:checked {background:var(--teal);border-color:var(--teal)}
 #reminder-enabled:checked::before {transform:translateX(28px);background:white}
 #reminder-form .daily-time {justify-content:space-between}
 #reminder-dialog #reminder-time {font-size:1.1em;min-height:58px;min-width:0;width:8.7em}
