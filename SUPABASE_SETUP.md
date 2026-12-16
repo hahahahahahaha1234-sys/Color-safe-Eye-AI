@@ -53,3 +53,11 @@
     python tests/flow.py
     SUPABASE_JS=/path/to/supabase.js python tests/signup.py
     node tests/sharing.mjs
+
+## 8. Google 登入
+
+在 [Google Auth Platform](https://console.cloud.google.com/auth/clients) 建立網頁應用程式 OAuth 用戶端。將網站來源加入 Authorized JavaScript origins，將 Supabase 的 Google 設定頁面提供的回呼網址加入 Authorized redirect URIs。回呼網址格式為 https://<project-ref>.supabase.co/auth/v1/callback 。
+
+在 Supabase 的 Authentication → Sign In / Providers → Google 啟用登入，填入 Client ID 與 Client Secret 並儲存。密鑰僅填在 Supabase 後台。到 URL Configuration 設定 Site URL，並將網站的完整登入返回網址（含路徑）加入 Redirect URLs。若 OAuth 應用程式仍在測試模式，請確認測試帳號已加入。
+
+網站會在每次按 Google 登入時檢查公開設定。未啟用或網路錯誤時會留在原頁，仍可使用電子郵件。啟用後不必再改程式。請在測試帳號完成一次登入、返回網站、登出。

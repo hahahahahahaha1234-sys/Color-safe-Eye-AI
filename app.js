@@ -353,9 +353,23 @@
     form.addEventListener("submit",e=>{e.preventDefault();submit(false);});
     signUp.addEventListener("click",()=>submit(true));
     google.addEventListener("click", async()=>{
-      notify("正在開啟 Google 登入…");
-      try{await ColorSafeStorage.signInGoogle();}
-      catch(e){notify("Google 登入失敗。"+explain(e),true);}
+      if (busy) return;
+      busy = true;
+      google.disabled = signIn.disabled = signUp.disabled = true;
+      notify("正在確認 Google 登入設定…");
+      try {
+        const result = await ColorSafeStorage.signInGoogle();
+        if (result.disabled) {
+          notify("本站尚未啟用 Google 登入。請用電子郵件和密碼登入，第一次使用請按「建立帳號」。", true);
+        } else {
+          notify("正在開啟 Google 登入…");
+        }
+      } catch {
+        notify("暫時無法連線到 Google 登入服務。請稍後重試，或使用電子郵件和密碼。", true);
+      } finally {
+        busy = false;
+        google.disabled = signIn.disabled = signUp.disabled = false;
+      }
     });
     function connect(){
       if(!ColorSafeStorage.isConfigured()){setAccount(null);return;}

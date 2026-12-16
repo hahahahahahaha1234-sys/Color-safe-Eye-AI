@@ -13,11 +13,19 @@ with sync_playwright() as w:
     errors, attempts = [], []
     page.on("pageerror", lambda e: errors.append(e))
 
+    settings = [False, None, True]
+
     def handle(route):
         url = route.request.url
         if url.startswith("http://127.0.0.1:"): return route.continue_()
         if "supabase-js@2" in url:
             route.fulfill(path=os.environ["SUPABASE_JS"], content_type="application/javascript")
+        elif "/auth/v1/settings" in url:
+            enabled = settings.pop(0)
+            if enabled is None:
+                route.abort()
+            else:
+                route.fulfill(json={"external": {"google": enabled}}, headers={"Access-Control-Allow-Origin": "*"})
         elif "/auth/v1/signup" in url:
             attempts.append(route)
         else:
@@ -30,6 +38,12 @@ with sync_playwright() as w:
     page.tap("#personal")
     page.tap('#family a[href="#account"]')
     msg = page.locator("#auth-message")
+    page.tap("#auth-google")
+    expect(msg).to_contain_text("尚未啟用 Google")
+    expect(page.locator("#auth-sign-up")).to_be_enabled()
+    page.tap("#auth-google")
+    expect(msg).to_contain_text("暫時無法連線")
+    expect(page.locator("#auth-google")).to_be_enabled()
     page.tap("#auth-sign-up")
     expect(msg).to_contain_text("電子郵件")
     page.fill("#auth-email", "test@example.com")
@@ -51,5 +65,15 @@ with sync_playwright() as w:
     expect(msg).to_be_in_viewport()
     expect(page.locator("#auth-password")).to_have_value("")
     assert not errors and len(attempts)==2
-    print("Signup checks passed")
+    page.evaluate("""() => {
+        ColorSafeStorage.getClient().auth.signInWithOAuth = async args => {
+            window.oauthArgs = args;
+            return {data:{provider:args.provider}};
+        };
+    }""")
+    page.tap("#auth-google")
+    expect(msg).to_contain_text("正在開啟 Google")
+    assert page.evaluate("window.oauthArgs.provider === 'google' && window.oauthArgs.options.redirectTo === location.origin + location.pathname")
+    assert not settings and not errors
+    print("Signup and Google OAuth checks passed")
     browser.close()

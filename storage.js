@@ -90,6 +90,23 @@
     return data;
   }
   async function signInGoogle() {
+    if (!isConfigured()) throw new Error("帳號服務尚未載入，請重新整理。");
+    // Supabase redirects the browser to a raw error page for disabled providers.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(new URL("/auth/v1/settings", window.COLORSAFE_SUPABASE_URL), {
+        headers: { apikey: window.COLORSAFE_SUPABASE_ANON_KEY },
+        cache: "no-store",
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("無法確認登入設定");
+      const settings = await response.json();
+      if (settings.external?.google === false) return { disabled: true };
+      if (settings.external?.google !== true) throw new Error("無法確認 Google 登入狀態");
+    } finally {
+      clearTimeout(timer);
+    }
     const {data,error}=await getClient().auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
     if(error)throw error;
     return data;
