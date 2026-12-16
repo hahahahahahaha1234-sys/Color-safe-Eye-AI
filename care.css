@@ -360,5 +360,129 @@ body:has(#page-choice:not([hidden])) .main-nav {
   min-height: 48px;
   margin-top: 6px;
 }
-#camera-guide { padding: .65em; }
-#camera-placeholder { color: #163b50; font-size: var(--care-size); }
+#camera-guide {
+  padding: 0.65em;
+}
+#camera-placeholder {
+  color: #163b50;
+  font-size: var(--care-size);
+}
+
+/* Keep branding visible without covering form controls. */
+body .site-header,
+body.simple .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  align-items: center;
+  padding: 8px clamp(10px, 2vw, 30px);
+  gap: 10px;
+  background: white;
+}
+.site-logo,
+.intro-logo {
+  display: block;
+  height: auto;
+  mix-blend-mode: multiply;
+}
+.site-logo {
+  width: 86px;
+  flex-shrink: 0;
+}
+.intro-logo {
+  width: 170px;
+  max-width: 60%;
+  margin: 0 auto 0.45em;
+}
+.brand {
+  gap: 6px;
+}
+.site-header .main-nav {
+  min-width: 0;
+  overflow-x: auto;
+}
+#reminder-dialog {
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  width: min(92vw, 590px);
+  color: var(--ink);
+  max-height: 90dvh;
+}
+#reminder-dialog::backdrop {
+  background: #102d42a8;
+}
+#reminder-dialog h2 {
+  margin-top: 0;
+}
+#reminder-dialog p {
+  font-size: 0.9em;
+}
+#reminder-status {
+  padding: 0.65em;
+  border-radius: 12px;
+  background: #e4f4f1;
+}
+#reminder-banner {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 460px);
+  padding: 14px;
+  background: #104b49;
+  color: white;
+  border-radius: 15px;
+  z-index: 80;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+#reminder-dismiss {
+  background: white;
+  border: 0;
+  color: #104b49;
+  font-weight: bold;
+  border-radius: 10px;
+  min-height: 48px;
+  flex-shrink: 0;
+}
+@media (max-width: 1000px) {
+  .site-header .main-nav.open {
+    max-height: 55dvh;
+    overflow: auto;
+  }
+  .site-logo {
+    width: 74px;
+  }
+}
+@media (max-width: 380px) {
+  .site-logo {
+    width: 60px;
+  }
+  .brand strong {
+    font-size: 0.9rem;
+  }
+  .brand small {
+    display: none;
+  }
+}
+@media print {
+  .reminder-open,
+  #reminder-banner {
+    display: none !important;
+  }
+}
+.site-logo,
+.intro-logo {
+  border-radius: 12px;
+}
+#reminder-dialog #reminder-time {
+  min-width: 9em;
+  color-scheme: light;
+}
+#reminder-dialog .care p {
+  margin: 0.7em 0;
+}

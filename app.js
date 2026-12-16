@@ -264,6 +264,12 @@
     }
   }
 
+  async function logout(){
+    await ColorSafeStorage.signOut();
+    // Also clear the UI when the SDK reports an already expired session.
+    if(currentUser)clearAccount();
+  }
+  let clearAccount;
   function setupAccount() {
     const form = $("auth-form");
     const status = $("auth-status");
@@ -296,6 +302,7 @@
       }
       if(changed)setTimeout(renderHistory,0);
     }
+    clearAccount=()=>setAccount(null);
     let busy=false;
     const message=$("auth-message");
     const email=$("auth-email"), password=$("auth-password");
@@ -338,10 +345,12 @@
         if(create){
           const result=await ColorSafeStorage.signUp(address,secret);
           password.value="";
+          if(result.session)care.afterLogin();
           notify(result.session?"帳號建立成功，已登入。":"註冊申請已送出。請到 "+address+" 查看驗證信及垃圾郵件，完成驗證後再登入。若已有帳號，請直接登入。");
         }else{
           await ColorSafeStorage.signIn(address,secret);
           notify("登入成功。");
+          care.afterLogin();
         }
       }catch(e){notify((create?"建立帳號失敗。":"登入失敗。")+explain(e),true);}
       finally{
@@ -380,7 +389,7 @@
     if(!window.supabase)$("auth-sdk").addEventListener("load",connect,{once:true});
     connect();
     signOut.addEventListener("click", async () => {
-      try { await ColorSafeStorage.signOut(); setAccount(null); status.textContent = "已登出。"; }
+      try { await logout(); status.textContent = "已登出。"; }
       catch(error) { status.textContent = "登出失敗：" + error.message; }
     });
   }
@@ -659,7 +668,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     setupConsent(); setupTriage();
-    care.init({go:key=>navigate(key),takePhoto,reset:resetTriage,renderHistory});
+    care.init({go:key=>navigate(key),logout,takePhoto,reset:resetTriage,renderHistory});
     setupNavigation(); setupPrivacyDialog(); setupFeedback();
     $("start-camera").addEventListener("click", startCamera);
     $("take-photo").addEventListener("click", takePhoto);

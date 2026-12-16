@@ -38,7 +38,9 @@ with sync_playwright() as w:
  p.click('#triage-form button[type=submit]')
  p.wait_for_timeout(350)
  assert '開啟相機' in p.evaluate('readings.at(-1)')
- assert 0 <= p.locator('#camera-frame').bounding_box()['y'] <= 25
+ header=p.locator('.site-header').bounding_box()
+ assert header['y']==0
+ assert 0 <= p.locator('#camera-frame').bounding_box()['y']-header['height'] <= 25
  assert p.locator('#start-camera').bounding_box()['y'] < 700
  assert p.evaluate('document.activeElement.id')=='start-camera'
  assert p.locator('#triage-form').bounding_box()['y'] < 0

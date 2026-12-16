@@ -280,12 +280,27 @@ window.ColorCare = (() => {
       mode !== "clinic" || key === "choice",
     );
     refresh();
-    if (key === "review")
-      review(epoch).catch(() => status("讀取失敗，請檢查連線及授權設定。"));
+    if (key === "review") {
+      const ticket = epoch;
+      $("review-reminder").hidden = mode === "clinic";
+      review(ticket).catch((error) => {
+        if (ticket !== epoch) return;
+        if (mode !== "clinic") return status("讀取失敗，請檢查連線及授權設定。");
+        const messages = {
+          PGRST205:"醫療授權資料表尚未就緒，請管理員檢查 care-sharing.sql。",
+          "42P01":"醫療授權資料表尚未建立，請管理員檢查 care-sharing.sql。",
+          "42501":"無法讀取醫療授權資料，請管理員檢查資料表權限。",
+          PGRST301:"登入已過期，請登出後重新登入。",
+        };
+        status(messages[error?.code] || "暫時無法查詢醫療授權，請檢查網路後重試。");
+        $("access").append(button("重新查詢", () => openReview("clinic")));
+      });
+    }
     if (key === "history") api.renderHistory();
   }
   function account(next) {
     user = next;
+    if(current==="review") resetView();
     $("member").replaceChildren(new Option(self, self));
     $("history-list").replaceChildren();
     clearDiary();
@@ -296,6 +311,9 @@ window.ColorCare = (() => {
         if (current === "review") page("review");
       }, 0);
     if (current === "saved") api.go("family");
+  }
+  function afterLogin(){
+    if (mode==="clinic" && current==="account") openReview("clinic");
   }
   function openReview(kind) {
     mode = kind;
@@ -416,10 +434,25 @@ window.ColorCare = (() => {
         : member() + (mode === "visit" ? " · 就醫分享" : " · 照片日記");
     if (mode === "clinic") {
       if (!user) {
-        box.append("請使用經管理員核實的醫療帳號登入。", login());
+        box.append(node("p","請使用經管理員核實的醫療帳號登入。"), login());
         return;
       }
-      box.append(button("帳號與登出", () => api.go("account")));
+      const exit = button("登出", async () => {
+        exit.textContent="登出中…";
+        try {
+          await api.logout();
+        } catch {
+          exit.textContent="登出";
+          if (ticket===epoch) status("登出未完成，請確認網路後再試。");
+        }
+      });
+      exit.id="clinic-logout";
+      box.append(node("p","已登入 · "+(user.email || "醫療帳號")),exit,
+        button("切換帳號", async () => {
+          try { await api.logout(); api.go("account"); }
+          catch { status("無法切換帳號，請先確認網路後登出。"); }
+        }));
+      status("正在確認醫療人員權限…");
       const db = store.getClient();
       const clinician = await result(
         db.from("care_clinicians").select("*").eq("id", user.id).maybeSingle(),
@@ -429,6 +462,7 @@ window.ColorCare = (() => {
         status("此帳號沒有醫療人員權限。請切換帳號或使用家庭版。");
         return;
       }
+      status("");
       const url =
         location.origin + location.pathname + "#invite=" + clinician.code;
       box.append(
@@ -859,6 +893,7 @@ window.ColorCare = (() => {
     init,
     page,
     initial,
+    afterLogin,
     account,
     members,
     member,
