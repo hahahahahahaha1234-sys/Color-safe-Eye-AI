@@ -15,12 +15,12 @@
   <script src="analysis.js?v=20261216b" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=20261216f">
+  <link rel="stylesheet" href="ocean.css?v=20261216g">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="care.js?v=20261216e" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
-  <script src="reminder.js?v=20261216e" defer></script>
-  <script src="app.js?v=20261216e" defer></script>
+  <script src="reminder.js?v=20261216g" defer></script>
+  <script src="app.js?v=20261216g" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -286,6 +286,7 @@
           </div>
           <p id="auth-message" role="status" aria-live="polite" hidden></p>
         </form>
+        <button id="account-reminder" class="btn btn-outline reminder-open" type="button" aria-haspopup="dialog" hidden>設定每日提醒</button>
         <p class="small-note">密碼由 Supabase Auth 安全管理；網站不會自行儲存明文密碼。請勿使用其他重要帳戶的相同密碼。</p>
       </div>
 </section>
@@ -451,14 +452,23 @@
   <dialog id="reminder-dialog" aria-labelledby="reminder-title">
     <div class="care">
       <h2 id="reminder-title">每日拍照提醒</h2>
-      <p>依這台電腦的時間，每天提醒一次。請保持網頁開啟，可切換到其他分頁。電腦休眠或瀏覽器暫停分頁時，通知可能延遲。</p>
-      <label>提醒時間 <input type="time" id="reminder-time" value="20:00" required></label>
+      <p id="reminder-owner"></p>
+      <div id="reminder-form" hidden>
+        <label class="daily-toggle">
+          <input id="reminder-enabled" type="checkbox" role="switch" aria-label="每日提醒">
+          <span id="reminder-toggle-text">每日提醒已關閉</span>
+        </label>
+        <label class="daily-time">每天幾點提醒？
+          <input type="time" id="reminder-time" value="20:00" required>
+        </label>
+        <p>可先選好時間，關閉提醒時也會保留。依各裝置當地時間提醒。</p>
+      </div>
       <p id="reminder-status" role="status"></p>
-      <button type="button" class="primary" id="reminder-enable">開啟每日通知</button>
-      <button type="button" id="reminder-test">試送通知</button>
-      <button type="button" id="reminder-off" hidden>關閉每日通知</button>
-      <button type="button" id="reminder-close">完成</button>
-      <p>設定只存於此瀏覽器，登出後仍有效。共用電腦請記得關閉提醒。</p>
+      <button type="button" class="primary" id="reminder-login">登入帳號</button>
+      <button type="button" class="primary" id="reminder-save" hidden>儲存設定</button>
+      <button type="button" id="reminder-test" hidden>試送通知</button>
+      <button type="button" id="reminder-close">關閉視窗</button>
+      <p>請保持登入及網頁開啟。每台裝置需分別允許桌面通知。登出後這台裝置會停止提醒，休眠或斷線可能延遲通知。</p>
     </div>
   </dialog>
   <aside id="reminder-banner" hidden aria-live="polite">

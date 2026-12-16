@@ -280,6 +280,7 @@
     function setAccount(user) {
       const changed=currentUser?.id!==user?.id;
       currentUser = user;
+      window.ColorSafeReminder.setAccount(user);
       if(changed){
         $("auth-message").hidden=true;
         $("history-list").replaceChildren();

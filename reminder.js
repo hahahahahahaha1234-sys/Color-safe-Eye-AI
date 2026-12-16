@@ -1,24 +1,36 @@
-// Device-local reminder. No photos, account identifiers or remote push service.
+// Only the time and opt-in flag sync with the user's Supabase account.
+// A browser-local delivery stamp suppresses duplicate reminders in other tabs.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const key = "colorsafe.daily.v1";
-  const dialog = $("reminder-dialog");
-  const time = $("reminder-time");
-  const status = $("reminder-status");
-  const openers = document.querySelectorAll(".reminder-open");
+  const dialog = $("reminder-dialog"),
+    time = $("reminder-time"),
+    toggle = $("reminder-enabled");
+  const save = $("reminder-save"),
+    test = $("reminder-test"),
+    status = $("reminder-status");
   const supported =
     window.isSecureContext && typeof Notification === "function";
-  let timer;
-  function read() {
-    try {
-      const v = JSON.parse(localStorage.getItem(key));
-      return /^([01]\d|2[0-3]):[0-5]\d$/.test(v?.time) &&
-        Number.isFinite(v.next)
-        ? v
-        : null;
-    } catch {
-      return null;
-    }
+  const defaults = () => ({ enabled: false, time: "20:00" });
+  const client = () => ColorSafeStorage.getClient().auth;
+  let owner = null,
+    settings = defaults(),
+    timer,
+    next,
+    revision = 0,
+    dirty = false,
+    busy = false;
+  let notice, lastDelivery;
+  // Do not assign an old shared-device reminder to whoever signs in first.
+  try {
+    localStorage.removeItem("colorsafe.daily.v1");
+  } catch {}
+
+  function fromUser(user) {
+    const pref = user?.user_metadata?.colorsafe_daily;
+    return typeof pref?.enabled === "boolean" &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(pref.time)
+      ? { time: pref.time, enabled: pref.enabled }
+      : defaults();
   }
   function nextAt(hhmm, now) {
     const [h, m] = hhmm.split(":").map(Number);
@@ -27,153 +39,230 @@
     if (next.getTime() <= now) next.setDate(next.getDate() + 1);
     return next.getTime();
   }
-  function render(message) {
-    const setting = read();
-    for (const b of openers)
-      b.textContent = setting ? "每日提醒 · " + setting.time : "設定每日提醒";
-    $("reminder-off").hidden = !setting;
-    $("reminder-enable").textContent = setting
-      ? "更新提醒時間"
-      : "開啟每日通知";
-    status.textContent =
-      message ||
-      (setting ? "每天 " + setting.time + " 提醒。" : "每日提醒尚未開啟。");
-    if (!supported || Notification.permission === "denied") {
-      status.textContent += supported
-        ? " 瀏覽器已封鎖通知，請在網站設定中允許通知。"
-        : " 此瀏覽器不支援桌面通知。";
-      status.textContent += " 可使用網頁內提醒。";
+  function render() {
+    $("account-reminder").hidden = !owner;
+    for (const b of document.querySelectorAll(".reminder-open")) {
+      b.textContent = !owner
+        ? "設定每日提醒"
+        : settings.enabled
+          ? "每日提醒 · " + settings.time
+          : "每日提醒 · 已關閉";
     }
+    $("reminder-form").hidden = save.hidden = test.hidden = !owner;
+    $("reminder-login").hidden = !!owner;
+    $("reminder-owner").textContent = owner
+      ? "目前帳號 · " + (owner.email || "已登入")
+      : "登入後即可儲存自己的提醒時間和開關。";
+    $("reminder-toggle-text").textContent = toggle.checked
+      ? "每日提醒已開啟"
+      : "每日提醒已關閉";
+    for (const el of [toggle, time, save, test]) el.disabled = busy;
   }
-  function deliver(test = false) {
-    if (supported && Notification.permission === "granted") {
-      try {
-        const notice = new Notification("ColorSafe EYE-AI", {
-          body: test ? "測試通知已送達。" : "到了今天的紀錄時間。",
-          icon: new URL("colorsafe-logo.webp", document.baseURI).href,
-          tag: test ? "colorsafe-test" : "colorsafe-daily",
-        });
-        notice.onclick = () => {
-          window.focus();
-          notice.close();
-        };
-        notice.onerror = () => {
-          if (test) render("桌面通知未送達，請檢查系統通知權限。");
-        };
-        return true;
-      } catch {}
-    }
-    return false;
+  function loadForm() {
+    dirty = false;
+    toggle.checked = settings.enabled;
+    time.value = settings.time;
+    render();
+    status.textContent = !owner
+      ? "訪客不會收到每日提醒。"
+      : settings.enabled
+        ? "每天 " + settings.time + " 提醒。" + permissionNote()
+        : "目前未開啟提醒，已選時間為 " + settings.time + "。";
+  }
+  function permissionNote() {
+    return supported && Notification.permission === "granted"
+      ? "已允許桌面通知。"
+      : "目前只會在網頁內提醒。請允許瀏覽器通知以開啟桌面提醒。";
+  }
+  function dismiss() {
+    $("reminder-banner").hidden = true;
+    notice?.close?.();
+    notice = null;
   }
   function schedule() {
     clearTimeout(timer);
-    const setting = read();
-    if (!setting) return;
-    // Periodic recheck also handles foregrounding a suspended tab.
+    if (!owner) return;
+    // Refresh other devices' changes periodically, including a remote opt-in.
     timer = setTimeout(
       check,
-      Math.max(250, Math.min(60000, setting.next - Date.now())),
+      settings.enabled
+        ? Math.max(250, Math.min(300000, next - Date.now()))
+        : 300000,
     );
   }
-  function tick() {
-    const setting = read(),
-      now = Date.now();
-    if (setting && setting.next <= now) {
-      const late = now - setting.next;
-      setting.next = nextAt(setting.time, now);
-      try {
-        localStorage.setItem(key, JSON.stringify(setting));
-      } catch {
-        render("無法保存設定，請允許此網站使用本機儲存空間。");
+  function setAccount(user) {
+    const changed = owner?.id !== user?.id;
+    const pref = fromUser(user);
+    if (
+      !changed &&
+      settings.time === pref.time &&
+      settings.enabled === pref.enabled
+    )
+      return;
+    revision++;
+    if (changed) {
+      dialog.close();
+      dirty = busy = false;
+      lastDelivery = null;
+    }
+    owner = user;
+    settings = pref;
+    dismiss();
+    next = nextAt(settings.time, Date.now());
+    schedule();
+    if (!dirty) loadForm();
+    else render();
+  }
+  async function sync() {
+    const token = revision;
+    const { data, error } = await client().getUser();
+    if (token !== revision || busy) return false;
+    if (error || !data.user || data.user.id !== owner?.id)
+      throw Error("session");
+    setAccount(data.user);
+    return token === revision;
+  }
+  function deliver(isTest) {
+    if (!supported || Notification.permission !== "granted") return false;
+    try {
+      const item = new Notification("ColorSafe EYE-AI", {
+        body: isTest ? "測試通知已送達。" : "到了今天的紀錄時間。",
+        icon: new URL("colorsafe-logo.webp", document.baseURI).href,
+        tag: isTest ? "colorsafe-test" : "colorsafe-daily",
+      });
+      notice = item;
+      item.onclick = () => {
+        window.focus();
+        item.close();
+      };
+      item.onerror = () => {
+        if (isTest && item === notice)
+          status.textContent = "未能試送，請檢查電腦的通知權限。";
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function check() {
+    if (!owner || busy) return;
+    const token = revision;
+    let retry = false;
+    try {
+      if (
+        !(await sync()) ||
+        token !== revision ||
+        !settings.enabled ||
+        Date.now() < next
+      )
         return;
-      }
-      if (late < 3600000) {
+      const key = "colorsafe.daily.sent." + owner.id;
+      const tick = () => {
+        if (token !== revision || busy || Date.now() < next) return;
+        const stamp = String(next),
+          late = Date.now() - next;
+        next = nextAt(settings.time, Date.now());
+        if (late >= 3600000 || lastDelivery === stamp) return;
+        try {
+          if (localStorage.getItem(key) === stamp) return;
+          localStorage.setItem(key, stamp);
+        } catch {}
+        lastDelivery = stamp;
         $("reminder-banner").hidden = false;
-        deliver();
+        deliver(false);
+      };
+      if (navigator.locks) await navigator.locks.request(key, tick);
+      else tick();
+    } catch {
+      if (token === revision && dialog.open && !dirty)
+        status.textContent = "無法同步提醒，請檢查網路與登入狀態。";
+      retry = true;
+    } finally {
+      if (token === revision && !busy) {
+        clearTimeout(timer);
+        if (retry) timer = setTimeout(check, 60000);
+        else schedule();
       }
     }
-    schedule();
   }
-  function check() {
-    if (navigator.locks) navigator.locks.request(key, tick).catch(tick);
-    else tick();
-  }
-  async function enable(test) {
-    if (!test && !time.reportValidity()) return;
-    const chosen = time.value;
-    const controls = dialog.querySelectorAll("button,input");
-    controls.forEach((el) => (el.disabled = true));
+  async function apply(isTest) {
+    if (!owner || busy || (!isTest && !time.reportValidity())) return;
+    const id = owner.id,
+      pref = { time: time.value, enabled: toggle.checked };
+    busy = true;
+    render();
+    status.textContent = isTest ? "正在試送…" : "正在儲存到帳號…";
     try {
-      if (supported && Notification.permission === "default") {
+      if (
+        (isTest || pref.enabled) &&
+        supported &&
+        Notification.permission === "default"
+      ) {
         try {
           await Notification.requestPermission();
         } catch {}
       }
-      if (test) {
-        render(
-          deliver(true)
-            ? "已試送，請查看電腦通知中心。"
-            : "無法試送桌面通知，請檢查瀏覽器與電腦的通知權限。",
-        );
+      if (owner?.id !== id) return;
+      if (isTest) {
+        status.textContent = deliver(true)
+          ? "已試送。試送不會更改每日提醒設定。"
+          : "無法試送桌面通知，請檢查瀏覽器與電腦的通知權限。";
         return;
       }
-      const next = nextAt(chosen, Date.now());
-      localStorage.setItem(key, JSON.stringify({ time: chosen, next }));
-      schedule();
-      const kind =
-        supported && Notification.permission === "granted"
-          ? "桌面通知"
-          : "網頁內提醒";
-      render(
-        "已開啟" +
-          kind +
-          "。下次提醒為 " +
-          new Date(next).toLocaleString("zh-TW", {
-            month: "numeric",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          }) +
-          "。",
-      );
+      const auth = client();
+      const before = await auth.getUser();
+      if (owner?.id !== id || before.error || before.data.user?.id !== id)
+        throw Error("session");
+      const { data, error } = await auth.updateUser({
+        data: { colorsafe_daily: pref },
+      });
+      if (owner?.id !== id) return;
+      if (error || data.user?.id !== id) throw Error("save");
+      const stored = fromUser(data.user);
+      if (stored.time !== pref.time || stored.enabled !== pref.enabled)
+        throw Error("save");
+      setAccount(data.user);
+      loadForm();
+      status.textContent = pref.enabled
+        ? "已儲存，每天 " + pref.time + " 提醒。" + permissionNote()
+        : "已儲存並關閉提醒。下次可沿用 " + pref.time + "。";
     } catch {
-      render("無法保存設定，請確認瀏覽器允許本機儲存。");
+      if (owner?.id === id)
+        status.textContent = "無法確認設定已儲存。請檢查網路或重新登入後再試。";
     } finally {
-      controls.forEach((el) => (el.disabled = false));
+      if (owner?.id === id) {
+        busy = false;
+        render();
+        schedule();
+      }
     }
   }
-  for (const b of openers)
+  for (const b of document.querySelectorAll(".reminder-open"))
     b.onclick = () => {
-      time.value = read()?.time || "20:00";
-      render();
+      if (!busy) loadForm();
       dialog.showModal();
+      if (owner) check();
     };
-  $("reminder-enable").onclick = () => enable(false);
-  $("reminder-test").onclick = () => enable(true);
-  $("reminder-close").onclick = () => dialog.close();
-  $("reminder-dismiss").onclick = () => ($("reminder-banner").hidden = true);
-  $("reminder-off").onclick = () => {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      render("無法關閉，請檢查瀏覽器設定。");
-      return;
-    }
-    $("reminder-banner").hidden = true;
-    schedule();
-    render("已關閉每日提醒。");
+  function edit() {
+    dirty = true;
+    render();
+    status.textContent = "尚未儲存，請按「儲存設定」套用變更。";
+  }
+  toggle.onchange = edit;
+  time.oninput = edit;
+  save.onclick = () => apply(false);
+  test.onclick = () => apply(true);
+  $("reminder-login").onclick = () => {
+    dialog.close();
+    document.querySelector('.nav-link[data-page="account"]').click();
   };
-  window.addEventListener("storage", (e) => {
-    if (e.key === key || e.key === null) {
-      render();
-      schedule();
-    }
-  });
+  $("reminder-close").onclick = () => dialog.close();
+  $("reminder-dismiss").onclick = dismiss;
   window.addEventListener("pageshow", check);
+  window.addEventListener("online", check);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) check();
   });
-  render();
-  check();
+  window.ColorSafeReminder = { setAccount };
+  loadForm();
 })();
