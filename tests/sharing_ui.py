@@ -9,7 +9,9 @@ with sync_playwright() as w:
     p=browser.new_page(viewport={"width":390,"height":844})
     p.set_default_timeout(3500)
     p.route("**/*",lambda r:r.continue_() if r.request.url.startswith("http://127.0.0.1:") else r.abort())
-    p.on("dialog",lambda d:d.accept())
+    prompts=[]
+    p.on("dialog",lambda d:(prompts.append(d.message),d.accept()))
+    p.add_init_script("window.realNow=Date.now; Date.now=()=>realNow()-15*3600000")
     p.add_init_script("""const user={id:"patient",email:"test@example.org",user_metadata:{}};
     window.links=[];window.events=[];
     window.log=function log(action){
@@ -37,11 +39,12 @@ with sync_playwright() as w:
     p.click("#enter-site")
     p.click("#personal")
     p.click("#visit")
+    expect(p.locator("#access")).to_contain_text("裝置時間與伺服器不一致")
     p.fill("#access input","token")
     p.get_by_text("確認醫師",exact=True).click()
     assert p.locator("#period option").evaluate_all("opts=>opts.map(o=>o.value)")[:4]==["7","14","21","28"]
     assert p.get_by_label("授權期限",exact=True).locator("option").evaluate_all("opts=>opts.map(o=>o.value)")==["15","10080","20160","30240","40320"]
-    p.get_by_label("授權期限",exact=True).select_option("10080")
+
     assert not p.is_checked("#access input[type=checkbox]")
     p.evaluate("window.fail=true")
     p.get_by_role("button", name="同意分享所選範圍").click()
@@ -52,7 +55,9 @@ with sync_playwright() as w:
     expect(p.locator("#access")).to_contain_text("分享成功 · 授權中 · 授權 link-id")
     expect(p.locator("#access")).to_contain_text("尚無可查看的照片")
     expect(p.locator("#access")).to_contain_text("授權中")
-    assert p.evaluate("Date.parse(links[0].expires)-Date.parse(links[0].until_at)===604800000")
+    assert "最早紀錄" in prompts[-1] and "1970" not in prompts[-1] and "台灣時間" in prompts[-1]
+    assert p.evaluate("Date.parse(links[0].expires)-Date.parse(links[0].until_at)===900000")
+    assert p.evaluate("Math.abs(Date.parse(links[0].expires)-realNow()-900000)<5000")
     p.evaluate('log("read")')
     p.get_by_text("更新授權與歷程").click()
     p.locator("#access summary").first.click()

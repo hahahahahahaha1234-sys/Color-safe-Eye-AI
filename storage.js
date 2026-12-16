@@ -46,10 +46,31 @@
     }
     return { ...record, id: data.id, userId: user.id };
   }
+  // Use a fresh same-origin HTTP Date, independent of a misconfigured device clock.
+  // Database RLS remains authoritative for every access.
+  let clockSample;
+  function sharingNow() {
+    return clockSample ? clockSample.time + Math.floor(performance.now()-clockSample.tick) : Date.now();
+  }
+  async function syncSharingClock() {
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),8000);
+    try {
+      const response = await fetch("./index.html?clock="+crypto.randomUUID(),{
+        method:"HEAD",cache:"no-store",signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"
+      });
+      const time = Date.parse(response.headers.get("date"));
+      if(!response.ok || !Number.isFinite(time) || Number(response.headers.get("age"))>0)
+        throw new Error("無法取得伺服器時間");
+      clockSample = {time,tick:performance.now()};
+      return time;
+    } finally { clearTimeout(timeout); }
+  }
   async function getRecords(link) {
     const user = await getUser();
     const db = getClient();
     if (link && link.clinician !== user.id) throw new Error("授權帳號不符");
+    if (link) await syncSharingClock();
     const query = link ? db.rpc("care_open", {link_key:link.id})
                        : db.from("eye_records").select("*").eq("user_id",user.id);
     const { data, error } = await query.order("created_at", { ascending: false });
@@ -58,7 +79,7 @@
       // A missing file must not hide the other records or their member names.
       let imageUrl = null;
       try {
-        const ttl = link ? Math.max(1,Math.min(60,Math.floor((Date.parse(link.expires)-Date.now())/1000))) : 300;
+        const ttl = link ? Math.max(1,Math.min(60,Math.floor((Date.parse(link.expires)-sharingNow())/1000))) : 300;
         const signed = await db.storage.from("eye-images").createSignedUrl(row.image_path,ttl);
         if (!signed.error) imageUrl = signed.data?.signedUrl;
       } catch { /* keep the dated record available for retry */ }
@@ -135,5 +156,5 @@
   function isConfigured() {
     return Boolean(window.supabase && window.COLORSAFE_SUPABASE_URL && window.COLORSAFE_SUPABASE_ANON_KEY);
   }
-  window.ColorSafeStorage = { getClient, addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
+  window.ColorSafeStorage = { sharingNow, syncSharingClock, getClient, addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
 })();

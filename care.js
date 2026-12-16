@@ -23,6 +23,9 @@ window.ColorCare = (() => {
   };
   const date = (ms) => new Date(ms).toLocaleString("zh-TW", { hour12: false });
   const day = 86400000;
+  const shareDate = ms => new Date(ms).toLocaleString("zh-TW",{
+    timeZone:"Asia/Taipei",hour12:false
+  });
   const self = "我自己";
   const member = () => $("member").value;
   const initial = () =>
@@ -497,6 +500,7 @@ window.ColorCare = (() => {
       };
       box.append(
         node("h2", "我的醫師邀請碼"),
+        node("p","授權期限以台灣時間顯示。"),
         node("p", clinician.label+" · 醫師帳號 "+user.id.slice(0,8)),
         code,
         button("複製醫師邀請碼", () => copy(clinician.code,"邀請碼")),
@@ -542,7 +546,7 @@ window.ColorCare = (() => {
                     " · " +
                     l.patient.slice(0, 8) +
                     " · 至 " +
-                    date(l.expires),
+                    shareDate(l.expires)+"（台灣時間）",
                   async () => {
                     refreshLinks = null;
                     const request = ++epoch;
@@ -560,7 +564,7 @@ window.ColorCare = (() => {
                       return;
                     }
                     if (request !== epoch) return;
-                    if (Date.parse(l.expires) <= Date.now())
+                    if (Date.parse(l.expires) <= store.sharingNow())
                       return openReview("clinic");
                     $("review-title").textContent =
                       "患者 " + l.patient.slice(0, 8) + " · " + l.member;
@@ -568,7 +572,7 @@ window.ColorCare = (() => {
                     // Recheck permissions on reopening, never retain a shared view indefinitely.
                     timer = setTimeout(
                       () => openReview("clinic"),
-                      Math.min(55000, Date.parse(l.expires) - Date.now()),
+                      Math.min(55000, Date.parse(l.expires) - store.sharingNow()),
                     );
                   },
                 ),
@@ -669,6 +673,7 @@ window.ColorCare = (() => {
   }
   async function sharing(box, ticket, allowNew=true) {
     const db = store.getClient();
+    const clock = store.syncSharingClock().catch(()=>null);
     const links = await result(
       db
         .from("care_links")
@@ -677,7 +682,12 @@ window.ColorCare = (() => {
         .eq("member", member()),
     );
     if (ticket !== epoch) return;
-    box.append(node("h2", "跨裝置分享 · " + member()));
+    const sampled = await clock;
+    if (ticket!==epoch) return;
+    box.append(node("h2", "跨裝置分享 · " + member()),
+      node("p",sampled ? "伺服器時間（台灣）"+shareDate(sampled) : "暫時無法核對伺服器時間，送出前會重試。"));
+    if (sampled && Math.abs(Date.now()-store.sharingNow())>120000)
+      box.append(node("p","裝置時間與伺服器不一致。授權以伺服器時間計算，請將裝置日期與時間設為自動。"));
     const log = node("details");
     log.append(node("summary", "授權與查看歷程（最近 50 筆）"));
     const events = await result(db.from("care_events")
@@ -693,7 +703,7 @@ window.ColorCare = (() => {
         const action = {grant:"同意分享",revoke:"撤銷授權",
           read:"讀取 " + event.record_ids.length + " 筆紀錄"}[event.action];
         const entry = node("div");
-        entry.append(node("p",date(event.occurred_at)+" · "+event.label+"（"+
+        entry.append(node("p",shareDate(event.occurred_at)+" · "+event.label+"（"+
           event.clinician.slice(0,8)+"） · "+action+" · 授權 "+event.link_id.slice(0,8)));
         if (event.record_ids.length) {
           const dates = node("details");
@@ -711,10 +721,10 @@ window.ColorCare = (() => {
     for (const link of links) {
       const item = node("article",null,"box");
       const who = (names.get(link.clinician)||"醫療帳號")+"（"+link.clinician.slice(0,8)+"）";
-      const active = Date.parse(link.expires)>Date.now();
-      item.append(node("h3",who+" · "+(active?"授權中":"已到期")),
-        node("p","授權 "+link.id.slice(0,8)+" · 紀錄範圍 "+date(link.since)+" 至 "+
-          date(link.until_at)+"，授權到 "+date(link.expires)));
+      const active = !sampled || Date.parse(link.expires)>store.sharingNow();
+      item.append(node("h3",who+" · "+(!sampled?"期限待確認":active?"授權中":"已到期")),
+        node("p","授權 "+link.id.slice(0,8)+" · 紀錄範圍 "+(Date.parse(link.since)===0?"最早紀錄":shareDate(link.since))+" 至 "+
+          shareDate(link.until_at)+"，授權到 "+shareDate(link.expires)));
       if (active) item.append(button("撤銷授權",async()=>{
         if(ticket!==epoch || !confirm("撤銷 "+who+" 對「"+member()+"」的這筆授權？其他授權與已下載的副本會保留。"))return;
         const removed = await result(db.from("care_links").delete().eq("id",link.id)
@@ -764,9 +774,16 @@ window.ColorCare = (() => {
           node("p","授權期限"), duration, consent, outcome,
           button("同意分享所選範圍", async () => {
             if (ticket !== epoch) return;
-            const [start, end] = bounds();
-            const now = Date.now(),
-              expires = now + Number(duration.value) * 60000;
+            outcome.textContent = "正在核對伺服器時間…";
+            let now;
+            try { now = await store.syncSharingClock(); }
+            catch {
+              outcome.textContent="無法核對伺服器時間，尚未送出。請確認網路再試一次。";
+              return;
+            }
+            if (ticket!==epoch || !outcome.isConnected) return;
+            const [start, end] = bounds(now);
+            const expires = now + Number(duration.value) * 60000;
             const until = Math.min(
               end,
               future.checked ? expires : now,
@@ -776,7 +793,7 @@ window.ColorCare = (() => {
               !Number.isFinite(until) ||
               start > until
             )
-              return alert("請確認日期。");
+              return void (outcome.textContent="請確認日期範圍，尚未送出。");
             const count = rows.filter(r=>r.createdAt>=start && r.createdAt<=until).length;
             if (
               !confirm(
@@ -786,15 +803,17 @@ window.ColorCare = (() => {
                   "」的照片、量測與日記分享給 " +
                   doctor.label +
                   "？\n" +
-                  (start ? date(start) : "最早紀錄") +
+                  (start ? shareDate(start) : "最早紀錄") +
                   " 至 " +
-                  date(until) +
+                  shareDate(until) +
                   (until>now?"（含新增紀錄）":"（僅已建立的紀錄）") +
-                  "\n授權到 " +
-                  date(expires),
+                  "\n授權到（台灣時間）" +
+                  shareDate(expires),
               )
             )
               return void (outcome.textContent="已取消，未送出授權。");
+            if (store.sharingNow() >= expires)
+              return void (outcome.textContent="確認時間過長，授權未送出，請重新確認。");
             outcome.textContent = "正在儲存授權…";
             try {
               const created = await result(db.from("care_links").insert({
@@ -809,7 +828,7 @@ window.ColorCare = (() => {
               invite = "";
               const receipt = node("p","分享成功 · 授權中 · 授權 "+created.id.slice(0,8)+
                 " · "+doctor.label+"（"+created.clinician.slice(0,8)+"） · "+created.member+
-                " · 至 "+date(created.expires)+"。目前範圍內有 "+count+" 筆雲端紀錄。"+
+                " · 至 "+shareDate(created.expires)+"（台灣時間）"+"。目前範圍內有 "+count+" 筆雲端紀錄。"+
                 (count ? "請醫師核對授權編號。" : "尚無可查看的照片，請確認成員、日期及照片是否已上傳。"));
               receipt.setAttribute("role","status");
               page("review");
@@ -828,14 +847,15 @@ window.ColorCare = (() => {
       panel,
     );
   }
-  function bounds() {
+  function bounds(now = mode==="personal" ? Date.now() : store.sharingNow()) {
     const n = Number($("period").value);
+    const zone = mode==="personal" ? "" : "+08:00";
     if (n === -1)
       return [
-        Date.parse($("from").value + "T00:00:00"),
-        Date.parse($("to").value + "T23:59:59.999"),
+        Date.parse($("from").value + "T00:00:00"+zone),
+        Date.parse($("to").value + "T23:59:59.999"+zone),
       ];
-    return [n ? Date.now() - n * day : 0, Infinity];
+    return [n ? now - n * day : 0, Infinity];
   }
   function show(data) {
     rows = data;
