@@ -46,35 +46,48 @@
     }
     return { ...record, id: data.id, userId: user.id };
   }
-  // Use a fresh same-origin HTTP Date, independent of a misconfigured device clock.
-  // Database RLS remains authoritative for every access.
+  // Clock estimates are for the confirmation UI. Supabase checks access and expiry.
   let clockSample;
   function sharingNow() {
-    return clockSample ? clockSample.time + Math.floor(performance.now()-clockSample.tick) : Date.now();
+    if (clockSample) {
+      const elapsed = performance.now()-clockSample.tick;
+      // Sleep may pause the monotonic clock on some platforms.
+      if (Math.abs(Date.now()-clockSample.local-elapsed)<5000)
+        return clockSample.time+Math.floor(elapsed);
+      clockSample = null;
+    }
+    return Date.now();
   }
   async function syncSharingClock() {
+    const estimate = sharingNow();
+    if (clockSample && performance.now()-clockSample.tick<60000) return estimate;
     const controller = new AbortController();
-    const timeout = setTimeout(()=>controller.abort(),8000);
+    const timeout = setTimeout(()=>controller.abort(),4000);
     try {
-      const response = await fetch("./index.html?clock="+crypto.randomUUID(),{
-        method:"HEAD",cache:"no-store",signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"
+      // GET a small same-origin asset. Some proxies drop HEAD or send a cached Age.
+      const response = await fetch("./ocean.css?clock="+Date.now()+"-"+Math.random(),{
+        cache:"no-store",signal:controller.signal,credentials:"omit",referrerPolicy:"no-referrer"
       });
-      const time = Date.parse(response.headers.get("date"));
-      if(!response.ok || !Number.isFinite(time) || Number(response.headers.get("age"))>0)
-        throw new Error("無法取得伺服器時間");
-      clockSample = {time,tick:performance.now()};
-      return time;
-    } finally { clearTimeout(timeout); }
+      const date = Date.parse(response.headers.get("date"));
+      const age = Number(response.headers.get("age")||0);
+      if(response.ok && Number.isFinite(date) && Number.isSafeInteger(age) && age>=0 && age<=300) {
+        clockSample = {time:date+age*1000,tick:performance.now(),local:Date.now()};
+        return clockSample.time;
+      }
+    } catch { /* An unavailable HTTP Date must not prevent a database request. */ }
+    finally { clearTimeout(timeout); }
+    return clockSample && performance.now()-clockSample.tick<300000 ? sharingNow() : null;
   }
   async function getRecords(link) {
     const user = await getUser();
     const db = getClient();
     if (link && link.clinician !== user.id) throw new Error("授權帳號不符");
-    if (link) await syncSharingClock();
+    const clock = link ? syncSharingClock() : null;
     const query = link ? db.rpc("care_open", {link_key:link.id})
                        : db.from("eye_records").select("*").eq("user_id",user.id);
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
+    if (clock) await clock;
     return await Promise.all((data || []).filter(row=>!link || (row.analysis_report?.member??"我自己")===link.member).map(async row => {
       // A missing file must not hide the other records or their member names.
       let imageUrl = null;

@@ -685,7 +685,7 @@ window.ColorCare = (() => {
     const sampled = await clock;
     if (ticket!==epoch) return;
     box.append(node("h2", "跨裝置分享 · " + member()),
-      node("p",sampled ? "伺服器時間（台灣）"+shareDate(sampled) : "暫時無法核對伺服器時間，送出前會重試。"));
+      node("p",sampled ? "伺服器時間（台灣）"+shareDate(sampled) : "目前使用裝置時間。請確認日期、時間與下方授權期限正確。"));
     if (sampled && Math.abs(Date.now()-store.sharingNow())>120000)
       box.append(node("p","裝置時間與伺服器不一致。授權以伺服器時間計算，請將裝置日期與時間設為自動。"));
     const log = node("details");
@@ -775,12 +775,8 @@ window.ColorCare = (() => {
           button("同意分享所選範圍", async () => {
             if (ticket !== epoch) return;
             outcome.textContent = "正在核對伺服器時間…";
-            let now;
-            try { now = await store.syncSharingClock(); }
-            catch {
-              outcome.textContent="無法核對伺服器時間，尚未送出。請確認網路再試一次。";
-              return;
-            }
+            const serverTime = await store.syncSharingClock().catch(()=>null);
+            const now = serverTime ?? Date.now();
             if (ticket!==epoch || !outcome.isConnected) return;
             const [start, end] = bounds(now);
             const expires = now + Number(duration.value) * 60000;
@@ -797,6 +793,7 @@ window.ColorCare = (() => {
             const count = rows.filter(r=>r.createdAt>=start && r.createdAt<=until).length;
             if (
               !confirm(
+                (serverTime ? "" : "未取得伺服器時間，改用裝置時間。請核對目前台灣時間 "+shareDate(now)+" 及到期時間；若不正確請取消。\n")+
                 (count ? "目前有 "+count+" 筆雲端紀錄。" : "目前範圍內沒有雲端紀錄，醫師暫時看不到照片。")+
                 "\n同意將「" +
                   member() +
@@ -812,7 +809,7 @@ window.ColorCare = (() => {
               )
             )
               return void (outcome.textContent="已取消，未送出授權。");
-            if (store.sharingNow() >= expires)
+            if ((serverTime ? store.sharingNow() : Date.now()) >= expires)
               return void (outcome.textContent="確認時間過長，授權未送出，請重新確認。");
             outcome.textContent = "正在儲存授權…";
             try {
@@ -837,7 +834,7 @@ window.ColorCare = (() => {
             } catch (error) {
               if (ticket !== epoch) return;
               outcome.textContent = error?.code==="42501" ?
-                "授權寫入被拒絕（42501），請管理員檢查 care-sharing.sql 及登入帳號。" :
+                "授權被拒絕（42501）。請先確認裝置日期與時間為自動設定，再檢查登入帳號及資料庫權限。" :
                 "未能確認授權"+(error?.code?"（"+error.code+"）":"")+"。請先按「更新授權與歷程」確認，再決定是否重試。";
               outcome.scrollIntoView({block:"center"});
             }

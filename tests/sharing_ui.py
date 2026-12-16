@@ -66,4 +66,18 @@ with sync_playwright() as w:
     expect(p.locator("#access button",has_text="撤銷授權")).to_have_count(0)
     assert p.evaluate("events.map(e=>e.action).join()")== "revoke,read,grant"
     assert p.evaluate("document.body.scrollWidth<=innerWidth")
+    # Restore the normal device time, then simulate an unavailable server clock.
+    p.evaluate("Date.now=window.realNow")
+    p.route("**/ocean.css?clock=*",lambda r:r.abort())
+    p.get_by_text("更新授權與歷程").click()
+    expect(p.locator("#access")).to_contain_text("目前使用裝置時間")
+    p.fill("#access input","token")
+    p.get_by_text("確認醫師",exact=True).click()
+    p.get_by_label("授權期限",exact=True).select_option("10080")
+    p.check("#access input[type=checkbox]")
+    p.get_by_role("button", name="同意分享所選範圍").click()
+    expect(p.locator("#access")).to_contain_text("分享成功 · 授權中")
+    assert "改用裝置時間" in prompts[-1] and "含新增紀錄" in prompts[-1]
+    assert p.evaluate("links[0].expires===links[0].until_at")
+    assert p.evaluate("Math.abs(Date.parse(links[0].expires)-Date.now()-604800000)<5000")
     browser.close()
