@@ -14,7 +14,7 @@ async function markImage(src){
 async function createRecord(imageData,sourceName){
  const image=new Image();image.src=imageData;await image.decode();
  const scale=Math.min(1,1600/Math.max(image.width,image.height)), raw=canvas(Math.round(image.width*scale),Math.round(image.height*scale));raw.getContext("2d").drawImage(image,0,0,raw.width,raw.height);
- const record={createdAt:Date.now(),sourceName:sourceName||"相機拍攝",imageData:null,quality:"無法判讀",calibration:"未校色（尚無實測色卡參考值）",captureConditions:"未取得",algorithmVersion:"local-0.2",measurements:{},screening:{},risk:"灰色｜無法可靠判讀"};
+ const record={createdAt:Date.now(),sourceName:sourceName||"相機拍攝",imageData:null,quality:"無法判讀",calibration:"未校色（尚無實測色卡參考值）",captureConditions:"未取得",algorithmVersion:"local-0.3",measurements:{},screening:{},risk:"灰色｜無法可靠判讀"};
  const labels=["黃疸","急性結膜炎","針眼","白內障","角膜老年環"];
  labels.forEach(k=>record.screening[k]="無法可靠判讀");
  const mesh=new FaceMesh({locateFile:f=>"https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/"+f});
@@ -31,11 +31,11 @@ async function createRecord(imageData,sourceName){
  const open=[ [159,145,33,133],[386,374,263,362] ].every(([t,b,l,r])=>Math.hypot((lm[t].x-lm[b].x)*raw.width,(lm[t].y-lm[b].y)*raw.height)>0.10*Math.hypot((lm[l].x-lm[r].x)*raw.width,(lm[l].y-lm[r].y)*raw.height));
  const good=s.reliable&&open&&w>=100&&blur>=20&&exposure<.35;
  record.quality=good?"通過初步品質檢查":"品質不足，建議重拍";record.captureConditions="清晰度指標 "+blur.toFixed(1)+"；極端曝光 "+(exposure*100).toFixed(1)+"%";
- record.measurements={leftEye:s.left,rightEye:s.right,scleraYellow:s.reliable?s.bStar:null,scleraRed:s.reliable?s.aStar:null,pupilBrightness:features.color.optics.pupilCenterLStar,periIrisColor:features.color.optics.cornealRingGradient,optics:features.color.optics};
+ record.measurements={regionRGB:features.color.rgb,regionHSV:features.color.hsv,leftEye:s.left,rightEye:s.right,scleraYellow:s.reliable?s.bStar:null,scleraRed:s.reliable?s.aStar:null,pupilBrightness:features.color.optics.pupilCenterLStar,periIrisColor:features.color.optics.cornealRingGradient,optics:features.color.optics};
  const overlay=canvas(w,h);
  const mapped=lm.map(p=>({...p,x:(p.x*raw.width-x)/w,y:(p.y*raw.height-y)/h}));
  new EyeAnalyzer(crop,overlay).drawEyeRegions(mapped);
- ctx.drawImage(overlay,0,0);record.imageData=crop.toDataURL("image/jpeg",.9);
+ record.overlay=overlay.toDataURL("image/png");
  record.located=true;
  if(good){if(s.bStar>12)record.screening["黃疸"]="未校色黃色特徵超過實驗門檻，需重拍確認";if(s.aStar>42)record.screening["急性結膜炎"]="未校色紅色特徵超過實驗門檻，需重拍確認";if(s.bStar>12||s.aStar>42)record.risk="黃色｜色彩特徵提示，尚未校色";}
  return record;

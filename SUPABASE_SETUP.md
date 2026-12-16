@@ -34,3 +34,22 @@
 
 ## 5. 地圖
 健康資訊頁的 Google Maps 按鈕會先以「眼科診所」開啟 Google Maps；若使用者允許分享位置，會再以目前座標作為地圖中心。拒絕位置權限時，仍可在 Google Maps 手動搜尋。
+
+## 6. 醫師連結（選用）
+
+1. 先跑原有 supabase-setup.sql，再由專案管理員在 SQL Editor 執行 care-sharing.sql。先在測試環境檢查既有 RLS 政策。此變更新增兩個表、授權碼查詢與兩個唯讀政策。沒有套用時仍可使用同一台手機的「給醫師看我的紀錄」。
+2. 醫師以一般帳號註冊並完成信箱驗證。管理員另行核實醫師身分與機構後，才可將 Auth UUID 與可核對的醫師及機構名稱加入 care_clinicians。例如在 SQL Editor 中替換以下兩個值後執行。一般使用者無法自行授予權限。
+
+       insert into public.care_clinicians(id,label) values ('醫師的 Auth UUID','醫療機構及姓名');
+
+3. 醫師在專業版出示邀請 QR Code 或邀請碼。家屬先確認已取得本人同意，登入保存照片的帳號，選對成員，再到「給醫師看我的紀錄」核對醫師名稱、帳號前八碼、日期和期限。家庭暱稱是同一帳號下的分類，請勿重複使用同一暱稱代表不同的人。訪客紀錄不會自動上傳。
+4. 短期授權限已建立的紀錄，30 天選項可包含後續紀錄，自訂日期可限制結束日。日期使用建立時間，非照片 EXIF。多筆授權的範圍會聯集，需逐筆取消。醫師按更新授權清單後點選患者。關閉醫師資格可刪除 care_clinicians 對應列，相關授權會一併刪除。
+5. 已下載或列印的副本無法遠端撤回。網頁給醫師的圖片網址預設 60 秒，已取得的連結可使用至過期。請在正式使用前驗證 Storage、資料留存與身分管理流程。只用合成資料展示本原型。
+
+## 7. 測試
+
+在專案根目錄執行。Python 需 Playwright 及 Chromium（可用 CHROMIUM 環境變數指定執行檔）。註冊測試用 SUPABASE_JS 指定本機 Supabase JS v2 UMD 檔案，攔截註冊請求，不建立帳號。資料庫測試使用 npm 套件 @electric-sql/pglite 0.3.14，在記憶體內模擬 auth 與 storage。
+
+    python tests/flow.py
+    SUPABASE_JS=/path/to/supabase.js python tests/signup.py
+    node tests/sharing.mjs

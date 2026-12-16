@@ -7,7 +7,8 @@
   let trackingFrame = null;
   let lastFrameTime = -1;
   let currentUser = null;
-  let guestRecords = [];
+  const care = window.ColorCare;
+  let navigate, historyRequest=0;
   let trackingBusy = false, lastTracking = 0, trackingGeneration = 0;
   let previewGeneration = 0;
 
@@ -50,6 +51,7 @@
     Object.assign(overlay.style,{width:w*scale+"px",height:h*scale+"px",left:(rect.width-w*scale)/2+"px",top:(rect.height-h*scale)/2+"px",right:"auto",bottom:"auto"});
     overlay.getContext("2d").clearRect(0,0,w,h);overlay.hidden=false;badge.hidden=false;
     const points=results.multiFaceLandmarks?.[0];
+    care.track(points,video);
     if(points){new EyeAnalyzer(video,overlay).drawEyeRegions(points);}
     badge.textContent=points?"雙眼已定位":"請正面面向鏡頭";
   }
@@ -90,6 +92,7 @@
 
   async function stopCamera() {
     trackingGeneration++;
+    care.stop();
     if (trackingFrame) cancelAnimationFrame(trackingFrame);
     trackingFrame = null;
     if (stream) stream.getTracks().forEach(track => track.stop());
@@ -108,10 +111,14 @@
     }
     try {
       await stopCamera();
-      stream = await navigator.mediaDevices.getUserMedia({
+      const request=trackingGeneration;
+      clearPreview();
+      const incoming = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: "user" }, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } }
       });
+      if(request!==trackingGeneration){incoming.getTracks().forEach(t=>t.stop());return;}
+      stream=incoming;
       if (!checkTriage()) { await stopCamera(); return; }
       const video = $("camera-video");
       video.srcObject = stream;
@@ -122,6 +129,7 @@
       $("take-photo").disabled = false;
       $("stop-camera").disabled = false;
       await video.play();
+      care.prompt("請正面看鏡頭，確認貼紙入鏡。");
       setStatus("相機已啟用。請正面面向鏡頭，系統會嘗試即時標示雙眼輪廓與虹膜位置。");
       runEyeTracking();
     } catch (error) {
@@ -130,7 +138,7 @@
     }
   }
     async function takePhoto() {
-    if (!checkTriage()) return;
+    if (!stream || !checkTriage()) return;
     const video = $("camera-video");
     if (!video.videoWidth) { setStatus("相機畫面尚未準備完成，請稍候。"); return; }
     const canvas = $("capture-canvas");
@@ -140,8 +148,9 @@
     currentSource = "相機拍攝";
     showPreview(currentImageData);
     await stopCamera();
+    care.prompt("已拍好，請按檢查並儲存照片。");
+    setStatus("照片已擷取，請確認後儲存。");
     await markPreview(currentImageData);
-    setStatus("照片已擷取。按下「檢查影像並建立紀錄」可保存本機影像。");
   }
   async function handleUpload(file) {
     if (!checkTriage()) { $("image-upload").value = ""; return; }
@@ -149,14 +158,16 @@
     if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { setStatus("檔案格式不支援，請選擇 JPG、PNG 或 WEBP。"); return; }
     if (file.size > 8 * 1024 * 1024) { setStatus("圖片超過 8 MB，請縮小後再上傳。"); return; }
     try {
+      const ticket=++previewGeneration;
       const data = await ColorSafeAnalysis.fileToDataURL(file);
+      if(ticket!==previewGeneration)return;
       if (!checkTriage()) return;
       currentImageData = data;
       currentSource = file.name;
       await stopCamera();
       showPreview(currentImageData);
+      setStatus("圖片已載入。請確認影像品質，再儲存紀錄。");
       await markPreview(currentImageData);
-      setStatus("圖片已載入。請確認影像品質，再建立本機紀錄。");
     } catch (e) { setStatus("讀取圖片失敗，請重新選擇。"); }
   }
 
@@ -181,34 +192,38 @@
     $("sclera-red").textContent=fmt(m.scleraRed);
     $("pupil-brightness").textContent=fmt(m.pupilBrightness);
     $("iris-color").textContent=fmt(m.periIrisColor);
-    $("side-comparison").textContent=["leftEye","rightEye"].map((k,i)=>(i?"右眼":"左眼")+"：a* "+fmt(m[k]?.reliable?m[k].aStar:null)+"；b* "+fmt(m[k]?.reliable?m[k].bStar:null)).join("｜");
+    $("side-comparison").textContent=["leftEye","rightEye"].map((k,i)=>(i?"影像右側":"影像左側")+"：a* "+fmt(m[k]?.reliable?m[k].aStar:null)+"；b* "+fmt(m[k]?.reliable?m[k].bStar:null)).join("｜");
     let panel=$("local-screening");
     if(!panel){panel=document.createElement("div");panel.id="local-screening";panel.className="panel";$("report").append(panel);}
     panel.replaceChildren();
-    const heading=document.createElement("h3");heading.textContent=record.risk||"無法判讀";panel.append(heading);
+
     if(record.imageData||record.imageUrl){const img=document.createElement("img");img.src=record.imageData||record.imageUrl;img.alt="本次眼部分析區域";img.style.maxWidth="100%";panel.append(img);}
-    for(const [name,value] of Object.entries(record.screening||{})){const p=document.createElement("p");p.textContent=name+"："+value;panel.append(p);}
+
     const note=document.createElement("p");note.textContent="實驗性影像特徵，非醫療診斷。若有眼痛、突然視力下降或眼部外傷，請儘速就醫；眼白明顯發黃亦應就醫評估。";panel.append(note);
   }
 
   async function saveAnalysis() {
     if (!checkTriage() || !currentImageData) return;
     const button=$("analyze-image");button.disabled=true;
-    const image=currentImageData, owner=currentUser?.id;
+    const generation=previewGeneration;
+    const image=currentImageData, owner=currentUser?.id, member=care.member(), diary=care.diary();
     try {
       setStatus("正在本機分析眼部影像，請稍候。");
       const record=await ColorSafeAnalysis.createRecord(image,currentSource);
-      if(!checkTriage()||image!==currentImageData)return;
-      updateReport(record);
-      location.hash="#report";
-      if(owner!==currentUser?.id){setStatus("登入狀態已變更，未儲存紀錄。");return;}
-      if(!record.imageData){setStatus("未取得有效眼部照片，請重拍。");return;}
-      if(owner){
-        try{await ColorSafeStorage.addRecord(record);setStatus("分析完成，已同步私人帳號。");}
-        catch(e){setStatus("分析完成，但雲端儲存失敗："+e.message);}
-      }else{guestRecords.unshift({...record,id:crypto.randomUUID()});setStatus("分析完成，已暫存於本頁，關閉後消失。");}
-      await renderHistory();
-    } catch(e){setStatus("分析失敗："+(e.message||"請重新拍攝"));}
+      if(!checkTriage()||generation!==previewGeneration||image!==currentImageData)return;
+      if(owner!==currentUser?.id || member!==care.member())return;
+      if(!record.imageData){setStatus("沒有找到雙眼，請重新拍攝。");return;}
+      if(!record.quality.startsWith("通過") && !confirm("照片品質不足，建議重拍。仍要保留這張照片嗎？"))return;
+      Object.assign(record,{member,diary});
+      if(owner) await ColorSafeStorage.addRecord(record,owner);
+      else await care.saveGuest(record);
+      if(owner!==currentUser?.id || member!==care.member() || image!==currentImageData)return;
+      care.saved(record);
+      clearPreview();
+      resetTriage();
+      navigate("saved");
+      renderHistory();
+    } catch(e){setStatus("未儲存，請重試："+(e.message||"請重新拍攝"));}
     finally{button.disabled=!currentImageData||!checkTriage();}
   }
 
@@ -216,7 +231,11 @@
     const host = $("history-list");
     try {
       const owner=currentUser?.id;
-      const records = owner ? await ColorSafeStorage.getRecords() : guestRecords;
+      const ticket=++historyRequest;
+      const all = owner ? await ColorSafeStorage.getRecords() : await care.guests();
+      if(ticket!==historyRequest||owner!==currentUser?.id)return;
+      care.members(all);
+      const records = all.filter(r=>r.member===care.member());
       if(owner!==currentUser?.id)return;
       if (!records.length) { host.innerHTML = '<p class="empty-state">目前尚無影像紀錄。</p>'; return; }
       host.innerHTML = "";
@@ -228,20 +247,20 @@
         const title = document.createElement("h3");
         title.textContent = new Date(record.createdAt).toLocaleString("zh-TW");
         const p = document.createElement("p");
-        p.textContent = `${record.sourceName}｜${record.calibration}`;
+        p.textContent = record.member+" · "+care.summary(record);
         const del = document.createElement("button");
         del.className = "btn btn-light"; del.textContent = "刪除此紀錄";
         del.addEventListener("click", async () => {
-          if (confirm("確定刪除此筆本機影像紀錄？")) {
-            if(owner)await ColorSafeStorage.deleteRecord(record.id);else guestRecords=guestRecords.filter(r=>r.id!==record.id);
+          if (confirm("確定刪除此筆影像紀錄？")) {
+            if(owner)await ColorSafeStorage.deleteRecord(record.id);else await care.removeGuest(record.id);
             renderHistory();
           }
         });
-        const detail=document.createElement("button");detail.className="btn btn-light";detail.textContent="查看完整報告";detail.onclick=()=>{updateReport(record);location.hash="#report";};
+        const detail=document.createElement("button");detail.className="btn btn-light";detail.textContent="展開詳細量測";detail.onclick=()=>{updateReport(record);location.hash="#report";};
         card.append(img,title,p,detail,del); host.append(card);
       });
     } catch (e) {
-      host.innerHTML = '<p class="empty-state">無法讀取本機紀錄。請確認瀏覽器支援 IndexedDB。</p>';
+      host.innerHTML = '<p class="empty-state">無法讀取紀錄，請重新登入或檢查裝置儲存設定。</p>';
     }
   }
 
@@ -252,10 +271,19 @@
     const signIn = $("auth-sign-in");
     const signUp = $("auth-sign-up");
     const google = $("auth-google");
-    google.addEventListener("click", async () => { try { await ColorSafeStorage.signInGoogle(); } catch(e) { status.textContent="Google 登入失敗："+e.message; } });
     function setAccount(user) {
+      const changed=currentUser?.id!==user?.id;
       currentUser = user;
+      if(changed){
+        $("auth-message").hidden=true;
+        $("history-list").replaceChildren();
+        $("local-screening")?.remove();
+        if(!$("page-report").hidden)navigate("choice");
+        $("auth-email").value="";
+        care.account(user);
+      }
       google.hidden = Boolean(user);
+      form.classList.toggle("signed-in",Boolean(user));
       if (user) {
         status.textContent = "已登入：" + user.email + "。歷史紀錄將儲存在此帳號。";
         signIn.hidden = true; signUp.hidden = true; signOut.hidden = false;
@@ -263,34 +291,80 @@
       } else {
         status.textContent = ColorSafeStorage.isConfigured()
           ? "尚未登入。登入後可同步此帳號的私人影像紀錄。"
-          : "尚未設定雲端帳號服務。請先依照專案中的 SUPABASE_SETUP.md 完成設定。";
+          : "帳號服務尚未載入。請確認網路，或先以訪客使用。";
         signIn.hidden = false; signUp.hidden = false; signOut.hidden = true;
       }
-      renderHistory();
+      if(changed)setTimeout(renderHistory,0);
     }
-    if (!ColorSafeStorage.isConfigured()) {
-      setAccount(null);
-      form.addEventListener("submit", e => { e.preventDefault(); status.textContent = "請先完成 Supabase 設定，才能啟用登入。"; });
-      signUp.addEventListener("click", () => { status.textContent = "請先完成 Supabase 設定，才能建立帳號。"; });
-      return;
+    let busy=false;
+    const message=$("auth-message");
+    const email=$("auth-email"), password=$("auth-password");
+    function notify(text,error=false){
+      message.textContent=text;
+      message.hidden=false;
+      message.classList.toggle("auth-error",error);
+      message.scrollIntoView({block:"nearest"});
     }
-    ColorSafeStorage.onAuthStateChange((event,user) => setAccount(user)).catch(error => {
-      status.textContent = "帳號服務連線失敗：" + error.message;
+    function explain(e){
+      if(e.status===429 || /rate limit/i.test(e.message))return "要求次數過多，請稍後再試，並檢查信箱與垃圾郵件。";
+      if(e.code==="user_already_exists")return "這個信箱已經註冊，請直接登入。";
+      if(e.code==="email_not_confirmed")return "請先開啟信箱中的驗證連結，再登入。";
+      if(e.code==="invalid_credentials")return "信箱或密碼有誤，請重新確認。";
+      if(e.code==="weak_password")return "密碼強度不足，請換一組較長的密碼。";
+      if(e.code==="signup_disabled")return "目前暫停註冊，請聯絡網站管理員。";
+      if(e.name==="TimeoutError" || e.name==="AbortError")return "連線逾時，無法確認是否送達。請先檢查信箱，稍後再試。";
+      if(/fetch|network|offline/i.test(e.message))return "無法連線至帳號服務，請檢查網路後再試。";
+      return e.message||"請稍後再試。";
+    }
+    async function submit(create){
+      if(busy)return;
+      const address=email.value.trim(), secret=password.value;
+      if(!address||!email.validity.valid){
+        email.focus();notify("請輸入完整的電子郵件，例如 name@example.com。",true);return;
+      }
+      if(secret.length<8){
+        password.focus();notify("密碼至少需要 8 個字元，目前輸入了 "+secret.length+" 個。",true);return;
+      }
+      if(!ColorSafeStorage.isConfigured()){
+        notify("帳號服務未載入。請檢查網路後重新整理，或先以訪客使用。",true);return;
+      }
+      const btn=create?signUp:signIn;
+      const label=btn.textContent;
+      busy=true;
+      for(const el of [email,password,signIn,signUp,google])el.disabled=true;
+      btn.textContent=create?"建立中…":"登入中…";
+      notify(create?"正在建立帳號，請稍候。":"正在登入，請稍候。");
+      try{
+        if(create){
+          const result=await ColorSafeStorage.signUp(address,secret);
+          password.value="";
+          notify(result.session?"帳號建立成功，已登入。":"註冊申請已送出。請到 "+address+" 查看驗證信及垃圾郵件，完成驗證後再登入。若已有帳號，請直接登入。");
+        }else{
+          await ColorSafeStorage.signIn(address,secret);
+          notify("登入成功。");
+        }
+      }catch(e){notify((create?"建立帳號失敗。":"登入失敗。")+explain(e),true);}
+      finally{
+        busy=false;
+        btn.textContent=label;
+        for(const el of [email,password,signIn,signUp,google])el.disabled=false;
+      }
+    }
+    form.addEventListener("submit",e=>{e.preventDefault();submit(false);});
+    signUp.addEventListener("click",()=>submit(true));
+    google.addEventListener("click", async()=>{
+      notify("正在開啟 Google 登入…");
+      try{await ColorSafeStorage.signInGoogle();}
+      catch(e){notify("Google 登入失敗。"+explain(e),true);}
     });
-    form.addEventListener("submit", async e => {
-      e.preventDefault();
-      try {
-        await ColorSafeStorage.signIn($("auth-email").value.trim(), $("auth-password").value);
-        status.textContent = "登入成功。";
-      } catch(error) { status.textContent = "登入失敗：" + error.message; }
-    });
-    signUp.addEventListener("click", async () => {
-      if (!form.reportValidity()) return;
-      try {
-        const result = await ColorSafeStorage.signUp($("auth-email").value.trim(), $("auth-password").value);
-        status.textContent = result.session ? "帳號建立成功並已登入。" : "註冊資料已送出，請查看電子郵件完成驗證。";
-      } catch(error) { status.textContent = "註冊失敗：" + error.message; }
-    });
+    function connect(){
+      if(!ColorSafeStorage.isConfigured()){setAccount(null);return;}
+      ColorSafeStorage.onAuthStateChange((event,user)=>setAccount(user)).catch(e=>{
+        status.textContent="帳號服務連線失敗。"+explain(e);
+      });
+    }
+    if(!window.supabase)$("auth-sdk").addEventListener("load",connect,{once:true});
+    connect();
     signOut.addEventListener("click", async () => {
       try { await ColorSafeStorage.signOut(); setAccount(null); status.textContent = "已登出。"; }
       catch(error) { status.textContent = "登出失敗：" + error.message; }
@@ -309,6 +383,10 @@
     const message = blocked >= 0 ? triageQuestions[blocked][1] : answers.every(v => v === "no") ? (requireConfirmation && !triageConfirmed ? "請按確認並開始檢測。" : "") : "請先回答全部三個診前預檢問題。";
     $("triage-status").textContent = message || "預檢完成，可拍照或上傳。";
     return !message;
+  }
+  function resetTriage(){
+    $("triage-form").reset();
+    $("triage-form").dispatchEvent(new Event("change"));
   }
   function setupTriage() {
     const form = document.createElement("form");
@@ -331,6 +409,7 @@
       $("start-camera").disabled = !triageConfirmed || !!stream;
       $("image-upload").disabled = !triageConfirmed;
       checkTriage();
+      if(triageConfirmed)$("assist").scrollIntoView({block:"start"});
     });
     lock();
   }
@@ -403,19 +482,25 @@
 
   function setupConsent() {
     const screen = $("consent-screen");
-    const accepted = sessionStorage.getItem("colorsafe-consent-v1") === "yes";
+    let accepted=false;
+    try{accepted=sessionStorage.getItem("colorsafe-consent-v2")==="yes";}catch{}
+    const lockSite=locked=>document.querySelectorAll("header,main,footer,.skip-link").forEach(el=>el.inert=locked);
+    lockSite(!accepted);
     if (accepted) screen.classList.add("is-hidden");
+    $("enter-site").disabled=!$("consent-check").checked;
     $("consent-check").addEventListener("change", e => $("enter-site").disabled = !e.target.checked);
     $("enter-site").addEventListener("click", () => {
       if (!$("consent-check").checked) return;
-      sessionStorage.setItem("colorsafe-consent-v1","yes");
+      try{sessionStorage.setItem("colorsafe-consent-v2","yes");}catch{}
       screen.classList.add("is-hidden");
+      lockSite(false);
     });
   }
 
   function setupNavigation() {
     const nav = $("main-nav"), toggle = $("menu-toggle"), main = $("main");
     const pages = {
+      choice:["choice"],family:["family"],review:["review"],saved:["saved"],
       home: ["home", "why"],
       guide: ["how-it-works"],
       analysis: ["analysis"],
@@ -428,6 +513,7 @@
       about: ["about", "references"]
     };
     const labels = {
+      choice:"選擇版本",family:"個人與家庭版",review:"紀錄檢視",saved:"已儲存",
       home: "首頁", guide: "使用說明", analysis: "影像紀錄", report: "分析報告",
       history: "歷史紀錄", account: "登入／帳號", feedback: "使用體驗回饋", health: "健康資訊", research: "研究專題", about: "關於我們"
     };
@@ -451,7 +537,11 @@
     });
 
     function activatePage(key, updateHash = true) {
-      if (!pages[key]) key = "home";
+      if (!Object.hasOwn(pages,key)) key = "choice";
+      if(key==="report" && !$("local-screening")) key="history";
+      if(key!=="report")$("local-screening")?.remove();
+      if(key!=="analysis" && !$("page-analysis").hidden){resetTriage();care.clearDiary();}
+      care.page(key);
       document.querySelectorAll(".tab-page").forEach(panel => {
         panel.hidden = panel.dataset.page !== key;
       });
@@ -488,10 +578,8 @@
         requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
       }
     });
-    const initialHash = decodeURIComponent(location.hash.replace(/^#/, ""));
-    const initialTarget = document.getElementById(initialHash);
-    const initialPanel = initialTarget?.closest(".tab-page");
-    activatePage(initialPanel?.dataset.page || initialHash.replace(/^page-/, "") || "home", false);
+    navigate=activatePage;
+    activatePage(care.initial(), false);
     window.addEventListener("hashchange", () => {
       const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
       const target = document.getElementById(hash);
@@ -509,7 +597,9 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    setupConsent(); setupNavigation(); setupPrivacyDialog(); setupTriage(); setupFeedback();
+    setupConsent(); setupTriage();
+    care.init({go:key=>navigate(key),takePhoto,reset:resetTriage,renderHistory});
+    setupNavigation(); setupPrivacyDialog(); setupFeedback();
     $("start-camera").addEventListener("click", startCamera);
     $("take-photo").addEventListener("click", takePhoto);
     $("stop-camera").addEventListener("click", stopCamera);
@@ -518,8 +608,15 @@
     $("clear-image").addEventListener("click", clearPreview);
     $("refresh-history").addEventListener("click", renderHistory);
     $("delete-all-history").addEventListener("click", async () => {
-      if (confirm("確定清除此帳號的所有雲端影像紀錄？此動作無法復原。")) {
-        if(currentUser)await ColorSafeStorage.clearRecords();else guestRecords=[]; renderHistory();
+      if (confirm("確定清除「"+care.member()+"」的所有紀錄？無法復原。")) {
+        const owner=currentUser?.id, member=care.member();
+        try{
+          const records=owner?await ColorSafeStorage.getRecords():await care.guests();
+          for(const r of records) if(owner===currentUser?.id && r.member===member){
+            if(owner)await ColorSafeStorage.deleteRecord(r.id);else await care.removeGuest(r.id);
+          }
+        }catch{alert("部分紀錄未刪除，請確認連線。");}
+        renderHistory();
       }
     });
     setupAccount();

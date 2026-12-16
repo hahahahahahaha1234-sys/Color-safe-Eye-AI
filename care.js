@@ -1,0 +1,883 @@
+// UI modes never confer access. Supabase enforces the read-only clinician scope.
+window.ColorCare = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = window.ColorSafeStorage;
+  const prefs = {
+    getItem(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {}
+    },
+    removeItem(key) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {}
+    },
+  };
+  const date = (ms) => new Date(ms).toLocaleString("zh-TW", { hour12: false });
+  const day = 86400000;
+  const self = "我自己";
+  const member = () => $("member").value;
+  const initial = () =>
+    invite
+      ? "family"
+      : prefs.getItem("care-mode") === "family"
+        ? "family"
+        : prefs.getItem("care-mode") === "clinic"
+          ? "review"
+          : "choice";
+  let api,
+    user,
+    current,
+    mode = prefs.getItem("care-mode") === "clinic" ? "clinic" : "personal",
+    epoch = 0,
+    timer,
+    rows = [],
+    visible = [],
+    temp = [];
+  let invite = location.hash.startsWith("#invite=")
+    ? location.hash.slice(8)
+    : "";
+  const node = (tag, text, cls) => {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = text;
+    if (cls) el.className = cls;
+    return el;
+  };
+  function button(label, action) {
+    const b = node("button", label);
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        await action();
+      } catch {
+        status("操作未完成，請確認登入狀態、分享設定及網路連線。");
+      } finally {
+        b.disabled = false;
+      }
+    };
+    return b;
+  }
+  function select(label, items) {
+    const el = node("select");
+    el.setAttribute("aria-label", label);
+    for (const [value, text] of items) el.add(new Option(text, value));
+    return el;
+  }
+  const status = (message) => ($("review-status").textContent = message);
+  function note() {
+    return user
+      ? "將同步至私人帳號 " + user.email
+      : $("keep").checked
+        ? "保存在此瀏覽器，其他使用者也能看到。清除網站資料會刪除紀錄。"
+        : "訪客暫存，重新整理或關閉網頁後消失。";
+  }
+  function refresh() {
+    $("keep-label").hidden = !!user;
+    document
+      .querySelectorAll(".save-note")
+      .forEach((el) => (el.textContent = note()));
+    $("subject").textContent = "正在幫「" + member() + "」記錄";
+    $("back-home").textContent = mode === "clinic" ? "醫療端" : "我的首頁";
+    $("back-home").hidden = current === "choice";
+    $("account-return").textContent =
+      mode === "clinic" ? "回醫療端" : "回個人與家庭版";
+  }
+  function members(all) {
+    const selected = member();
+    const names = new Set([self, ...all.map((r) => r.member), selected]);
+    $("member").replaceChildren(...Array.from(names, (n) => new Option(n, n)));
+    $("member").value = selected;
+  }
+  // Only opt-in guest records persist. Never migrate guest data into a login.
+  async function local(method, arg) {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("colorsafe-family", 1);
+      req.onupgradeneeded = () =>
+        req.result.createObjectStore("photos", { keyPath: "id" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(
+          "photos",
+          method === "getAll" ? "readonly" : "readwrite",
+        );
+        const os = tx.objectStore("photos");
+        const req = method === "getAll" ? os.getAll() : os[method](arg);
+        tx.oncomplete = () => resolve(req.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+  async function guests() {
+    const saved = $("keep").checked ? await local("getAll") : [];
+    return [...temp, ...saved].sort((a, b) => b.createdAt - a.createdAt);
+  }
+  async function saveGuest(r) {
+    r.id = crypto.randomUUID();
+    if ($("keep").checked) await local("put", r);
+    else temp.unshift(r);
+  }
+  async function removeGuest(id) {
+    temp = temp.filter((r) => r.id !== id);
+    if ($("keep").checked) await local("delete", id);
+  }
+  function diary() {
+    return {
+      symptoms: [...$("symptoms").querySelectorAll(":checked")].map(
+        (el) => el.value,
+      ),
+      side: $("side").value,
+      onset: $("onset").value,
+      memo: $("memo").value.trim(),
+    };
+  }
+  function summary(r) {
+    const d = r.diary;
+    return (
+      [
+        Array.isArray(d?.symptoms) ? d.symptoms.join("、") : "",
+        d?.side,
+        d?.onset,
+        d?.memo,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "未填日記"
+    );
+  }
+  function clearDiary() {
+    $("symptoms")
+      .querySelectorAll("input")
+      .forEach((el) => (el.checked = false));
+    $("side").value = $("onset").value = $("memo").value = "";
+    $("diary").open = false;
+  }
+  function saved(r) {
+    $("save-result").textContent =
+      r.member +
+      " · " +
+      date(r.createdAt) +
+      "。" +
+      note() +
+      (r.quality.startsWith("通過") ? "" : " 照片品質不足，建議重拍。") +
+      " 照片無法排除疾病。";
+    speak("照片已儲存。");
+  }
+  let lastPoint,
+    start,
+    lastTime,
+    lastHint = "";
+  const sample = document.createElement("canvas");
+  sample.width = 32;
+  sample.height = 24;
+  function speak(text) {
+    if (!$("voice").checked || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-TW";
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  }
+  function promptHint(text) {
+    if (text === lastHint) return;
+    $("hint").textContent = lastHint = text;
+    speak(text);
+  }
+  function stop() {
+    start = lastPoint = lastTime = null;
+    lastHint = "";
+    window.speechSynthesis?.cancel();
+  }
+  function track(points, video) {
+    if (current !== "analysis" || document.hidden) return;
+    const now = performance.now();
+    const fail = (text) => {
+      start = lastPoint = null;
+      promptHint(text);
+    };
+    if (!points?.[477]) return fail("請正面看鏡頭，讓雙眼入鏡。");
+    const a = points[33],
+      b = points[263];
+    const point = {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      w: Math.abs(a.x - b.x),
+    };
+    if (point.w < 0.16) return fail("請靠近手機一點。");
+    if (
+      point.w > 0.7 ||
+      Math.max(Math.abs(point.x - 0.5), Math.abs(point.y - 0.5)) > 0.19
+    )
+      return fail("請把雙眼移到畫面中央。");
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, 32, 24);
+    const pixels = ctx.getImageData(0, 0, 32, 24).data;
+    let light = 0;
+    for (let i = 1; i < pixels.length; i += 4) light += pixels[i];
+    light /= 32 * 24;
+    if (light < 45 || light > 230) return fail("請移到光線均勻的地方。");
+    if (
+      [
+        [159, 145],
+        [386, 374],
+      ].some(([t, b]) => Math.abs(points[t].y - points[b].y) < point.w * 0.025)
+    )
+      return fail("請自然張開雙眼。");
+    const steady =
+      lastPoint &&
+      now - lastTime < 800 &&
+      Math.hypot(
+        point.x - lastPoint.x,
+        point.y - lastPoint.y,
+        point.w - lastPoint.w,
+      ) < 0.024;
+    lastTime = now;
+    if (!steady || !$("auto").checked) {
+      start = now;
+      lastPoint = point;
+      return promptHint(
+        $("auto").checked ? "請保持穩定。" : "雙眼已入鏡，可以拍照。",
+      );
+    }
+    const count = Math.ceil((start + 3000 - now) / 1000);
+    if (count > 0) promptHint("保持不動，" + count);
+    else {
+      stop();
+      api.takePhoto();
+    }
+  }
+  function resetView() {
+    epoch++;
+    clearTimeout(timer);
+    rows = [];
+    visible = [];
+    for (const id of ["access", "timeline", "comparison", "review-status"])
+      $(id).replaceChildren();
+    $("tools").hidden = true;
+  }
+  function page(key) {
+    resetView();
+    current = key;
+    if (key !== "saved") $("save-result").textContent = "";
+    if (key === "family") mode = "personal";
+    if (key === "choice") {
+      mode = "personal";
+      prefs.removeItem("care-mode");
+    }
+    document.body.classList.toggle(
+      "simple",
+      mode !== "clinic" || key === "choice",
+    );
+    refresh();
+    if (key === "review")
+      review(epoch).catch(() => status("讀取失敗，請檢查連線及授權設定。"));
+    if (key === "history") api.renderHistory();
+  }
+  function account(next) {
+    user = next;
+    $("member").replaceChildren(new Option(self, self));
+    $("history-list").replaceChildren();
+    clearDiary();
+    api.reset();
+    refresh();
+    if (current === "review")
+      setTimeout(() => {
+        if (current === "review") page("review");
+      }, 0);
+    if (current === "saved") api.go("family");
+  }
+  function openReview(kind) {
+    mode = kind;
+    $("period").value = "0";
+    $("dates").hidden = true;
+    api.go("review");
+  }
+  function init(callbacks) {
+    api = callbacks;
+    const back = button("回首頁", () =>
+      mode === "clinic" ? openReview("clinic") : api.go("family"),
+    );
+    back.id = "account-return";
+    back.className = "btn btn-outline";
+    $("account-panel").append(back);
+    $("personal").onclick = () => {
+      prefs.setItem("care-mode", "family");
+      api.go("family");
+    };
+    $("professional").onclick = () => {
+      prefs.setItem("care-mode", "clinic");
+      openReview("clinic");
+    };
+    $("back-home").onclick = () =>
+      mode === "clinic" ? openReview("clinic") : api.go("family");
+    $("end-review").onclick = () =>
+      mode === "clinic" ? openReview("clinic") : api.go("family");
+    document
+      .querySelectorAll("[data-go]")
+      .forEach((el) => (el.onclick = () => api.go(el.dataset.go)));
+    $("keep").checked = prefs.getItem("care-keep") === "yes";
+    $("keep").onchange = () => {
+      if (!$("keep").checked)
+        alert("已隱藏裝置紀錄。若要刪除，請重新勾選後到歷史紀錄刪除。");
+      prefs.setItem("care-keep", $("keep").checked ? "yes" : "no");
+      refresh();
+      api.renderHistory();
+    };
+    $("member").onchange = () => {
+      api.reset();
+      clearDiary();
+      refresh();
+      api.renderHistory();
+    };
+    $("add-member").onclick = () => {
+      const n = window
+        .prompt("請確認已取得本人同意，再輸入不重複的家人暱稱（最多 32 字）。")
+        ?.trim();
+      if (!n) return;
+      if (n.length > 32 || [...$("member").options].some((o) => o.value === n))
+        return alert("暱稱過長或已存在，請換一個。");
+      $("member").add(new Option(n, n));
+      $("member").value = n;
+      $("member").onchange();
+    };
+    $("capture").onclick = () => api.go("analysis");
+    $("past").onclick = $("see-last").onclick = () => openReview("personal");
+    $("visit").onclick = () => openReview("visit");
+    $("clinics").onclick = () => $("nearby-eye-clinics").click();
+    $("voice").disabled = $("repeat").disabled = !window.speechSynthesis;
+    $("voice").onchange = () =>
+      $("voice").checked ? speak($("hint").textContent) : stop();
+    $("repeat").onclick = () => {
+      $("voice").checked = true;
+      speak($("hint").textContent);
+    };
+    $("auto").onchange = stop;
+    for (const name of [
+      "沒有不舒服",
+      "眼睛紅",
+      "流眼淚",
+      "疼痛",
+      "乾澀",
+      "看不清楚",
+      "眼睛癢",
+      "怕光",
+    ]) {
+      const label = node("label"),
+        box = node("input");
+      box.type = "checkbox";
+      box.value = name;
+      box.onchange = () => {
+        const boxes = $("symptoms").querySelectorAll("input");
+        if (box.checked)
+          boxes.forEach((b) => {
+            if (b !== box && (box === boxes[0] || b === boxes[0]))
+              b.checked = false;
+          });
+      };
+      label.append(box, name);
+      $("symptoms").append(label);
+    }
+    let size = Number(prefs.getItem("care-size")) || 22;
+    function resize(delta) {
+      size = Math.max(20, Math.min(32, size + delta));
+      document.documentElement.style.setProperty("--care-size", size + "px");
+      prefs.setItem("care-size", size);
+    }
+    resize(0);
+    $("smaller").onclick = () => resize(-2);
+    $("larger").onclick = () => resize(2);
+    $("print").onclick = () => window.print();
+    $("csv").onclick = download;
+    for (const id of ["period", "from", "to"]) $(id).onchange = filter;
+    if (invite) {
+      history.replaceState(null, "", location.pathname);
+      $("visit").textContent = "確認醫師邀請與分享";
+      mode = "personal";
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && current === "analysis") api.reset();
+    });
+  }
+  async function result(query) {
+    const { data, error } = await query;
+    if (error) throw error;
+    return data;
+  }
+  const login = () => button("登入帳號", () => api.go("account"));
+  async function review(ticket) {
+    const box = $("access");
+    $("review-title").textContent =
+      mode === "clinic"
+        ? "醫療專業版"
+        : member() + (mode === "visit" ? " · 就醫分享" : " · 照片日記");
+    if (mode === "clinic") {
+      if (!user) {
+        box.append("請使用經管理員核實的醫療帳號登入。", login());
+        return;
+      }
+      box.append(button("帳號與登出", () => api.go("account")));
+      const db = store.getClient();
+      const clinician = await result(
+        db.from("care_clinicians").select("*").eq("id", user.id).maybeSingle(),
+      );
+      if (ticket !== epoch) return;
+      if (!clinician) {
+        status("此帳號沒有醫療人員權限。請切換帳號或使用家庭版。");
+        return;
+      }
+      const url =
+        location.origin + location.pathname + "#invite=" + clinician.code;
+      box.append(
+        node("h2", clinician.label),
+        node("p", "請患者在家庭版輸入邀請碼，或傳送下方邀請網址讓對方確認。"),
+        node("p", clinician.code),
+        button("複製邀請網址", () => navigator.clipboard.writeText(url)),
+        button("更新授權清單", () => openReview("clinic")),
+      );
+      if (window.qrcode) {
+        const qr = window.qrcode(0, "M");
+        qr.addData(url);
+        qr.make();
+        const image = node("img");
+        image.src = qr.createDataURL(4, 16);
+        image.alt = "掃描後核對醫師與授權範圍";
+        image.style.maxWidth = "260px";
+        box.append(image);
+      }
+      const links = await result(
+        db
+          .from("care_links")
+          .select("*")
+          .eq("clinician", user.id)
+          .gt("expires", new Date().toISOString()),
+      );
+      if (ticket !== epoch) return;
+      box.append(node("h2", "患者授權 · " + links.length + " 筆"));
+      for (const l of links) {
+        box.append(
+          button(
+            l.member +
+              " · " +
+              l.patient.slice(0, 8) +
+              " · 至 " +
+              date(l.expires),
+            async () => {
+              const request = ++epoch;
+              clearTimeout(timer);
+              rows = [];
+              filter();
+              $("tools").hidden = true;
+              status("正在取得授權紀錄…");
+              const data = await store.getRecords(l);
+              if (request !== epoch) return;
+              if (Date.parse(l.expires) <= Date.now())
+                return openReview("clinic");
+              $("review-title").textContent =
+                "患者 " + l.patient.slice(0, 8) + " · " + l.member;
+              show(data);
+              // Recheck permissions on reopening, never retain a shared view indefinitely.
+              timer = setTimeout(
+                () => openReview("clinic"),
+                Math.min(55000, Date.parse(l.expires) - Date.now()),
+              );
+            },
+          ),
+        );
+      }
+      return;
+    }
+    const all = user ? await store.getRecords() : await guests();
+    if (ticket !== epoch) return;
+    show(all.filter((r) => r.member === member()));
+    if (mode === "personal") {
+      box.append(
+        button("管理或刪除照片", () => api.go("history")),
+        button("給醫師看", () => openReview("visit")),
+      );
+    } else {
+      box.append(
+        node(
+          "p",
+          "可以直接在這台裝置看下方紀錄，或選擇日期後列印。匯出資料請妥善保管。",
+        ),
+      );
+      if (!user) {
+        box.append("跨裝置分享需先登入，訪客照片不會自動上傳。", login());
+        return;
+      }
+      await sharing(box, ticket).catch(() => {
+        if (ticket === epoch)
+          box.append(node("p", "雲端授權尚未啟用或連線失敗，仍可在本機檢視。"));
+      });
+    }
+  }
+  async function sharing(box, ticket) {
+    const db = store.getClient();
+    const links = await result(
+      db
+        .from("care_links")
+        .select("*")
+        .eq("patient", user.id)
+        .eq("member", member()),
+    );
+    if (ticket !== epoch) return;
+    box.append(node("h2", "跨裝置分享 · " + member()));
+    for (const link of links) {
+      const item = node("div");
+      item.append(
+        node(
+          "p",
+          "醫療帳號 " +
+            link.clinician.slice(0, 8) +
+            " · " +
+            date(link.since) +
+            " 至 " +
+            date(link.until_at) +
+            "，授權到 " +
+            date(link.expires),
+        ),
+        button("取消授權", async () => {
+          await result(db.from("care_links").delete().eq("id", link.id));
+          item.replaceChildren(node("p", "已取消。已下載的資料不會消失。"));
+        }),
+      );
+      box.append(item);
+    }
+    const code = node("input");
+    code.value = invite;
+    code.placeholder = "貼上醫師邀請碼";
+    code.setAttribute("aria-label", code.placeholder);
+    const panel = node("div");
+    code.oninput = () => panel.replaceChildren();
+    box.append(
+      code,
+      button("確認醫師", async () => {
+        panel.replaceChildren();
+        const token = code.value.trim().split("#invite=").pop();
+        const doctor = await result(
+          db.rpc("care_lookup_code", { token }).maybeSingle(),
+        );
+        if (ticket !== epoch || !doctor || doctor.id === user.id) {
+          panel.textContent = "查無可連結的醫師。";
+          return;
+        }
+        const duration = select("授權期限", [
+          [15, "本次看診（15 分鐘）"],
+          [1440, "一天"],
+          [43200, "30 天，含後續新增紀錄"],
+        ]);
+        panel.append(
+          node("h2", doctor.label + " · " + doctor.id.slice(0, 8)),
+          node(
+            "p",
+            "請先核對身分與下方日期範圍。分享包含照片、量測與日記。醫師可下載副本，撤回後已發出的圖片網址可能短暫有效。",
+          ),
+          duration,
+          button("同意分享所選範圍", async () => {
+            if (ticket !== epoch) return;
+            const [start, end] = bounds();
+            const now = Date.now(),
+              expires = now + Number(duration.value) * 60000;
+            const until = Math.min(
+              end,
+              duration.value === "43200" ? expires : now,
+            );
+            if (
+              !Number.isFinite(start) ||
+              !Number.isFinite(until) ||
+              start > until
+            )
+              return alert("請確認日期。");
+            if (
+              !confirm(
+                "同意將「" +
+                  member() +
+                  "」的照片、量測與日記分享給 " +
+                  doctor.label +
+                  "？\n" +
+                  date(start) +
+                  " 至 " +
+                  date(until) +
+                  "\n授權到 " +
+                  date(expires),
+              )
+            )
+              return;
+            await result(
+              db
+                .from("care_links")
+                .insert({
+                  patient: user.id,
+                  member: member(),
+                  clinician: doctor.id,
+                  since: new Date(start).toISOString(),
+                  until_at: new Date(until).toISOString(),
+                  expires: new Date(expires).toISOString(),
+                }),
+            );
+            invite = "";
+            if (ticket === epoch) page("review");
+          }),
+        );
+      }),
+      panel,
+    );
+  }
+  function bounds() {
+    const n = Number($("period").value);
+    if (n === -1)
+      return [
+        Date.parse($("from").value + "T00:00:00"),
+        Date.parse($("to").value + "T23:59:59.999"),
+      ];
+    return [n ? Date.now() - n * day : 0, Infinity];
+  }
+  function show(data) {
+    rows = data;
+    $("tools").hidden = false;
+    $("csv").hidden = mode === "personal";
+    filter();
+  }
+  const fmt = (v) => (Number.isFinite(v) ? v.toFixed(2) : "—");
+  function details(r) {
+    const m = r.measurements || {};
+    const lines = [
+      r.quality,
+      r.calibration,
+      r.captureConditions,
+      "眼白 a* " + fmt(m.scleraRed) + "　b* " + fmt(m.scleraYellow),
+    ];
+    for (const [key, title] of [
+      ["left", "影像左側"],
+      ["right", "影像右側"],
+    ]) {
+      const eye = m[key + "Eye"];
+      const region = m.regionRGB?.[key];
+      const rgb = region?.rgb,
+        hsv = m.regionHSV?.[key];
+      lines.push(
+        title +
+          " 眼白 L* / a* / b*　" +
+          (eye?.reliable
+            ? [eye.lStar, eye.aStar, eye.bStar].map(fmt).join(" / ")
+            : "無可靠數值"),
+      );
+      if (rgb && hsv)
+        lines.push(
+          "眼周 RGB " +
+            [rgb.r, rgb.g, rgb.b].map(fmt).join(" / ") +
+            "　HSV " +
+            [hsv.h, hsv.s, hsv.v].map(fmt).join(" / "),
+        );
+    }
+    lines.push(
+      "瞳孔亮度 " +
+        fmt(m.pupilBrightness) +
+        "　虹膜周邊梯度 " +
+        fmt(m.periIrisColor),
+    );
+    return lines.filter(Boolean).join("\n");
+  }
+  function photo(r, full) {
+    const card = node("article", null, "box");
+    const img = node("img");
+    img.src = r.imageUrl || r.imageData;
+    img.alt = date(r.createdAt) + " 眼部裁切照片";
+    const frame = node("figure");
+    const layer = node("div");
+    layer.className = "photo-layer";
+    layer.append(img);
+    frame.append(layer);
+    card.append(node("h2", date(r.createdAt)), frame, node("p", summary(r)));
+    if (full && mode !== "personal") {
+      if (
+        typeof r.overlay === "string" &&
+        r.overlay.startsWith("data:image/png;base64,")
+      ) {
+        const overlay = node("img");
+        overlay.alt = "眼部定位線";
+        overlay.src = r.overlay;
+        overlay.hidden = true;
+        layer.append(overlay);
+        card.append(
+          button("顯示 / 隱藏定位線", () => {
+            overlay.hidden = !overlay.hidden;
+          }),
+        );
+      }
+      card.append(node("p", details(r), "small-data"));
+    }
+    return card;
+  }
+  function trend(host) {
+    const records = visible
+      .filter(
+        (r) =>
+          r.quality?.startsWith("通過") &&
+          Number.isFinite(r.measurements?.scleraRed) &&
+          Number.isFinite(r.measurements?.scleraYellow),
+      )
+      .reverse();
+    if (records.length < 2) return;
+    const earlier = records.slice(0, -1).slice(-14);
+    if (earlier.length >= 7) {
+      const latest = records.at(-1).measurements;
+      const diff = (key) =>
+        fmt(
+          latest[key] -
+            earlier.reduce((sum, r) => sum + r.measurements[key], 0) /
+              earlier.length,
+        );
+      host.append(
+        node(
+          "p",
+          "相較前 " +
+            earlier.length +
+            " 筆個人平均，最新 a* 差 " +
+            diff("scleraRed") +
+            "，b* 差 " +
+            diff("scleraYellow") +
+            "。僅供影像比較。",
+        ),
+      );
+    }
+    const graph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    graph.setAttribute("viewBox", "0 0 600 150");
+    graph.setAttribute("aria-label", "按時間排列的眼白 a* 和 b* 變化");
+    const values = records.flatMap((r) => [
+      r.measurements.scleraRed,
+      r.measurements.scleraYellow,
+    ]);
+    const min = Math.min(...values),
+      range = Math.max(1, Math.max(...values) - min);
+    for (const [key, color] of [
+      ["scleraRed", "#a62b51"],
+      ["scleraYellow", "#866300"],
+    ]) {
+      const line = document.createElementNS(graph.namespaceURI, "polyline");
+      line.setAttribute("stroke", color);
+      line.setAttribute("stroke-width", 4);
+      line.setAttribute("fill", "none");
+      if (key === "scleraYellow") line.setAttribute("stroke-dasharray", "10 5");
+      line.setAttribute(
+        "points",
+        records
+          .map((r, i) =>
+            [
+              8 + (i * 584) / (records.length - 1),
+              140 - (r.measurements[key] - min) * 130,
+            ].join(","),
+          )
+          .join(" "),
+      );
+      graph.append(line);
+    }
+    host.append(
+      node("h2", "眼白色彩趨勢 · 通過品質檢查的紀錄"),
+      node(
+        "p",
+        "實線 a* ／ 虛線 b*　由舊到新，等距排列。範圍 " +
+          fmt(min) +
+          " 至 " +
+          fmt(Math.max(...values)),
+      ),
+      graph,
+    );
+  }
+  function filter() {
+    $("dates").hidden = $("period").value !== "-1";
+    const [a, b] = bounds();
+    visible = rows.filter((r) => r.createdAt >= a && r.createdAt <= b);
+    const host = $("comparison"),
+      list = $("timeline");
+    host.replaceChildren();
+    list.replaceChildren();
+    $("print").disabled = $("csv").disabled = !visible.length;
+    status(
+      visible.length
+        ? visible.length +
+            " 筆 · 依建立時間排列。光線與裝置會影響顏色，請勿據此判斷疾病。"
+        : "此範圍沒有紀錄，請檢查日期或先拍照。",
+    );
+    if (!visible.length) return;
+    if (visible.length > 1) {
+      const choices = visible.map((r, i) => [i, date(r.createdAt)]);
+      const left = select("第一張照片", choices),
+        right = select("第二張照片", choices);
+      right.selectedIndex = 1;
+      const pair = node("div", null, "pair");
+      const draw = () =>
+        pair.replaceChildren(
+          ...[left, right].map((el) => photo(visible[el.selectedIndex], true)),
+        );
+      left.onchange = right.onchange = draw;
+      host.append(
+        node("h2", "選兩張照片比較"),
+        left,
+        right,
+        button("同步放大 / 還原", () => pair.classList.toggle("zoom")),
+        pair,
+      );
+      draw();
+      if (mode !== "personal") trend(host);
+    }
+    for (const r of visible) {
+      const card = photo(r, true);
+      card.querySelector("figure").classList.add("thumb");
+      list.append(card);
+    }
+  }
+  function download() {
+    const lines = [
+      "created_at,sclera_a,sclera_b,pupil_brightness,peri_iris",
+      ...visible.map((r) => {
+        const m = r.measurements || {};
+        return [
+          new Date(r.createdAt).toISOString(),
+          ...[
+            m.scleraRed,
+            m.scleraYellow,
+            m.pupilBrightness,
+            m.periIrisColor,
+          ].map((v) => (Number.isFinite(v) ? v : "")),
+        ].join(",");
+      }),
+    ];
+    const a = node("a");
+    a.href = URL.createObjectURL(
+      new Blob([lines.join("\r\n")], { type: "text/csv" }),
+    );
+    a.download = "ColorSafe.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  return {
+    init,
+    page,
+    initial,
+    account,
+    members,
+    member,
+    diary,
+    summary,
+    clearDiary,
+    saved,
+    guests,
+    saveGuest,
+    removeGuest,
+    track,
+    stop,
+    prompt: promptHint,
+  };
+})();

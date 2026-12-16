@@ -7,7 +7,15 @@
     if (!window.supabase || !window.COLORSAFE_SUPABASE_URL || !window.COLORSAFE_SUPABASE_ANON_KEY) {
       throw new Error("尚未設定 Supabase。請先完成 supabase-config.js 與資料庫設定。");
     }
-    client = window.supabase.createClient(window.COLORSAFE_SUPABASE_URL, window.COLORSAFE_SUPABASE_ANON_KEY);
+    client = window.supabase.createClient(window.COLORSAFE_SUPABASE_URL, window.COLORSAFE_SUPABASE_ANON_KEY, {
+      global: {fetch: async (input, init={})=>{
+        if(!String(input).includes("/auth/v1/") || init.signal)return fetch(input,init);
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),15000);
+        try{return await fetch(input,{...init,signal:controller.signal});}
+        finally{clearTimeout(timer);}
+      }}
+    });
     return client;
   }
   async function getUser() {
@@ -16,9 +24,9 @@
     currentUser = data.user;
     return currentUser;
   }
-  async function addRecord(record) {
+  async function addRecord(record, expectedOwner) {
     const user = await getUser();
-    if (!user) throw new Error("請先登入，才能將紀錄同步到帳號。");
+    if (!user || user.id !== expectedOwner) throw new Error("請先登入，才能將紀錄同步到帳號。");
     const db = getClient();
     const path = user.id + "/" + crypto.randomUUID() + ".jpg";
     const response = await fetch(record.imageData);
@@ -29,7 +37,7 @@
       user_id: user.id, source_name: record.sourceName, quality: record.quality,
       calibration: record.calibration, device: record.device,
       capture_conditions: record.captureConditions, algorithm_version: record.algorithmVersion,
-      analysis_report: {measurements:record.measurements,screening:record.screening,risk:record.risk,located:record.located},
+      analysis_report: {member:record.member,diary:record.diary,overlay:record.overlay,measurements:record.measurements,screening:record.screening,risk:record.risk,located:record.located},
       image_path: path, created_at: new Date(record.createdAt).toISOString()
     }).select().single();
     if (error) {
@@ -38,18 +46,23 @@
     }
     return { ...record, id: data.id, userId: user.id };
   }
-  async function getRecords() {
-    await getUser();
+  async function getRecords(link) {
+    const user = await getUser();
     const db = getClient();
-    const { data, error } = await db.from("eye_records").select("*").order("created_at", { ascending: false });
+    let query = db.from("eye_records").select("*").eq("user_id",link?.patient || user.id);
+    if(link) query=query.gte("created_at",link.since).lte("created_at",link.until_at);
+    const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
-    return await Promise.all((data || []).map(async row => {
-      const { data: signed, error: signedError } = await db.storage.from("eye-images").createSignedUrl(row.image_path, 300);
+    return await Promise.all((data || []).filter(row=>!link || (row.analysis_report?.member??"我自己")===link.member).map(async row => {
+      const { data: signed, error: signedError } = await db.storage.from("eye-images").createSignedUrl(row.image_path, link ? 60 : 300);
       if (signedError) throw signedError;
       return {
         id: row.id, createdAt: new Date(row.created_at).getTime(), sourceName: row.source_name,
         quality: row.quality, calibration: row.calibration, imageUrl: signed.signedUrl,
-        imagePath: row.image_path, captureConditions:row.capture_conditions, ...(row.analysis_report || {})
+        imagePath: row.image_path, captureConditions:row.capture_conditions,
+        member: row.analysis_report?.member ?? "我自己", diary: row.analysis_report?.diary,
+        overlay: row.analysis_report?.overlay, measurements: row.analysis_report?.measurements,
+        screening: row.analysis_report?.screening, risk: row.analysis_report?.risk, located:row.analysis_report?.located
       };
     }));
   }
@@ -92,12 +105,11 @@
       currentUser = session?.user || null;
       callback(event, currentUser);
     });
-    const user = await getUser();
-    callback("INITIAL_SESSION", user);
+    // Supabase Auth emits INITIAL_SESSION, including when signed out.
     return () => data.subscription.unsubscribe();
   }
   function isConfigured() {
     return Boolean(window.supabase && window.COLORSAFE_SUPABASE_URL && window.COLORSAFE_SUPABASE_ANON_KEY);
   }
-  window.ColorSafeStorage = { addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
+  window.ColorSafeStorage = { getClient, addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
 })();
