@@ -1,0 +1,86 @@
+/* Prefer the platform's traditional Kai. Local subset of LXGW WenKai TC (fonts/OFL.txt). */
+@font-face {
+  font-family: "ColorSafe Kai";
+  src: local("DFKai-SB"), local("標楷體"), local("BiauKai"),
+       local("Kaiti TC"), local("STKaiti"), url("fonts/wenkai-tc.woff") format("woff");
+  font-display: swap;
+}
+:root {
+  --kai: "ColorSafe Kai","標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;
+  --sea: #c9eaff;
+  --aqua: #bcefe9;
+  --leaf: #d8f5cf;
+  --ink: #113c51;
+  --muted: #385e6e;
+  --teal: #156c73;
+  --teal-dark: #105360;
+  --deep: #106260;
+  --pale: #ecf9ff;
+  --mint: #e1f9db;
+  --line: #acd4da;
+  --shadow: 0 8px 24px rgba(21,91,120,.08);
+  --coast: linear-gradient(125deg,#d9f1ff 5%,#dcf8f6 57%,#e8fbe1 100%);
+}
+body,button,input,select,textarea,option,dialog {font-family:var(--kai)}
+input::file-selector-button {font:inherit}
+body {background:var(--coast);min-height:100vh}
+body .site-header, body.simple .site-header {
+  background:linear-gradient(105deg,#f5fcff,#d9f1ff 55%,#d6f6ef);
+  border-bottom-color:var(--line);
+}
+.site-logo,.intro-logo {border-radius:16px;filter:brightness(1.065)}
+.brand strong {font-size:1.13rem}
+.brand small {color:var(--muted);font-size:.83rem}
+.nav-link {font-size:1.02rem;color:var(--ink);padding-inline:10px}
+.nav-link.active,.nav-link:hover,.menu-toggle {background:var(--aqua);border-color:#82c4c1;color:var(--ink)}
+.consent-screen {background:var(--coast)}
+.consent-card, #reminder-dialog, .privacy-dialog, dialog {
+  background:#faffff;color:var(--ink);border:1px solid var(--line);
+  box-shadow:0 16px 54px #206e8721;
+}
+.legal-panel,.soft-section,.hero-section {background:linear-gradient(120deg,#e3f5ff,#edfff5)}
+.legal-panel h2,.lead,.small-note,.notice-line,.caution-text,.number {color:var(--teal-dark)}
+.care #personal, #choice #professional, #family .pair button {
+  color:var(--ink);border:2px solid #5993a6;
+}
+.care #personal, #family #capture {background:var(--sea)}
+#choice #professional, #family #past {background:var(--aqua);border-color:#4b938e}
+#family #visit,.care .reminder-open {background:var(--leaf);border-color:#628f74}
+#family #clinics {background:#e5f7ff}
+#choice .entry b {color:#104c5b}
+#choice .entry:hover,#family .pair button:hover,.care .reminder-open:hover {
+  border-color:var(--deep);box-shadow:0 5px 18px #12647b25;filter:saturate(1.35);
+}
+.box,.panel,.metric-card,.info-card,.history-item,.steps-grid article,.scenario-card {
+  background:#fbfeff;border-color:var(--line);
+}
+#family .box,.hero-visual,.intro-strip div {background:linear-gradient(120deg,#fbfeff,#eaf9ff)}
+#hint,.goal-banner,.steps-grid b,.flow-line span,.tag,.sdg-card,#reminder-status {
+  background:var(--leaf);color:#184938;
+}
+#triage-form fieldset, .status-message, thead th {background:#e4f6ff;color:var(--ink)}
+#triage-form fieldset:nth-of-type(2),.btn-light,.simple .btn-light {background:#dff8f6}
+#triage-form fieldset:nth-of-type(3) {background:#e9fae6}
+.camera-frame {background:#e5f6ff;border-color:#659bb1}
+.btn-primary, .simple .btn-primary,.care .primary, #reminder-dialog .primary {
+  color:var(--ink);background:var(--aqua);border:2px solid #448781;
+}
+.simple #analysis .btn-primary,.simple #account .btn-primary {color:var(--ink)}
+.btn-primary:hover,.simple .btn-primary:hover,.care .primary:hover {background:#a3e6dd;color:var(--ink)}
+.btn-outline,.simple .btn-outline {background:#e4f5ff;border-color:#528da5;color:var(--ink)}
+.site-footer {background:linear-gradient(110deg,var(--sea),var(--aqua),var(--leaf))}
+.site-footer,.site-footer p,.footer-links a {color:var(--ink)}
+.footer-links a {text-decoration:underline}
+@media(max-width:380px){
+  .brand strong {font-size:.95rem}
+  .brand small {display:none}
+}
+@media print{body{background:white;color:black}}
+@media(max-width:700px){
+  #choice{padding-top:0}
+  #choice .intro-logo{width:126px;margin-bottom:.25em}
+  #choice h1{margin:.2em 0}
+  #choice .pair{margin:.6em 0}
+  #choice .entry span,#choice .entry b{margin-top:.35em}
+  #family #keep-label{display:grid;grid-template-columns:auto 1fr;align-items:start}
+}
