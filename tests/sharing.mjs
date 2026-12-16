@@ -44,7 +44,7 @@ await as(c);
 await count(0);
 await as(p);
 await run(
-  `insert into public.care_links(clinician,member,since,until_at,expires)values('${c}','A',now()-interval '1 day',now(),now()+interval '1 day')`,
+  `insert into public.care_links(clinician,member,since,until_at,expires)values('${c}','A',now()-interval '1 day',now(),now()+interval '1 day') returning id,patient,clinician,member,expires`,
 );
 await as(c);
 const link=(await db.query("select id from care_links")).rows[0].id;

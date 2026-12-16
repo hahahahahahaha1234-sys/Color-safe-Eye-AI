@@ -23,8 +23,13 @@ with sync_playwright() as w:
       from(table){return {
         select(){return this},eq(){return this},order(){return this},limit(){return this},
         then(ok){ok({data:table==="care_events"?events:table==="care_links"?links:[]})},
-        insert(l){links.push({...l,id:"link-id"});log("grant");return {}},
-        delete(){return this},single(){log("revoke");return {data:links.pop()}}
+        insert(l){this.pending=l;return this},
+        delete(){return this},single(){
+          if(this.pending){
+            if(window.fail)return {error:{code:"42501"}};
+            links.push({...this.pending,id:"link-id"});log("grant");return {data:links[0]}
+          }
+          log("revoke");return {data:links.pop()}}
       }}
     })};""")
     p.goto("http://127.0.0.1:"+str(server.server_port))
@@ -38,7 +43,14 @@ with sync_playwright() as w:
     assert p.get_by_label("授權期限",exact=True).locator("option").evaluate_all("opts=>opts.map(o=>o.value)")==["15","10080","20160","30240","40320"]
     p.get_by_label("授權期限",exact=True).select_option("10080")
     assert not p.is_checked("#access input[type=checkbox]")
-    p.get_by_text("同意分享所選範圍").click()
+    p.evaluate("window.fail=true")
+    p.get_by_role("button", name="同意分享所選範圍").click()
+    expect(p.locator("#access")).to_contain_text("42501")
+    assert not p.evaluate("links.length")
+    p.evaluate("window.fail=false")
+    p.get_by_role("button", name="同意分享所選範圍").click()
+    expect(p.locator("#access")).to_contain_text("分享成功 · 授權中 · 授權 link-id")
+    expect(p.locator("#access")).to_contain_text("尚無可查看的照片")
     expect(p.locator("#access")).to_contain_text("授權中")
     assert p.evaluate("Date.parse(links[0].expires)-Date.parse(links[0].until_at)===604800000")
     p.evaluate('log("read")')

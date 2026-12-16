@@ -39,6 +39,7 @@ window.ColorCare = (() => {
     mode = prefs.getItem("care-mode") === "clinic" ? "clinic" : "personal",
     epoch = 0,
     timer,
+    refreshLinks,
     rows = [],
     visible = [],
     temp = [];
@@ -261,6 +262,7 @@ window.ColorCare = (() => {
   }
   function resetView() {
     epoch++;
+    refreshLinks = null;
     clearTimeout(timer);
     rows = [];
     visible = [];
@@ -430,6 +432,7 @@ window.ColorCare = (() => {
     }
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && current === "analysis") api.reset();
+      if (!document.hidden) refreshLinks?.();
     });
   }
   async function result(query) {
@@ -494,7 +497,7 @@ window.ColorCare = (() => {
       };
       box.append(
         node("h2", "我的醫師邀請碼"),
-        node("p", clinician.label),
+        node("p", clinician.label+" · 醫師帳號 "+user.id.slice(0,8)),
         code,
         button("複製醫師邀請碼", () => copy(clinician.code,"邀請碼")),
         button("複製邀請網址", () => copy(url,"邀請網址")),
@@ -512,54 +515,77 @@ window.ColorCare = (() => {
         image.style.maxWidth = "260px";
         box.append(image);
       }
-      const links = await result(
-        db
-          .from("care_links")
-          .select("*")
-          .eq("clinician", user.id)
-          .gt("expires", new Date().toISOString()),
-      );
-      if (ticket !== epoch) return;
-      box.append(node("h2", "患者授權 · " + links.length + " 筆"),
-        node("p","開啟時會記錄您的帳號、讀取時間與紀錄範圍，供授權人查閱。"));
-      for (const l of links) {
-        box.append(
-          button(
-            l.member +
-              " · " +
-              l.patient.slice(0, 8) +
-              " · 至 " +
-              date(l.expires),
-            async () => {
-              const request = ++epoch;
-              clearTimeout(timer);
-              rows = [];
-              filter();
-              $("tools").hidden = true;
-              status("正在取得授權紀錄…");
-              let data;
-              try { data = await store.getRecords(l); }
-              catch (error) {
-                if (request === epoch) status(error?.code === "PGRST202"
-                  ? "查看歷程尚未啟用，請管理員更新 care-sharing.sql。"
-                  : "讀取未完成。請更新授權清單，確認授權仍有效。");
-                return;
-              }
-              if (request !== epoch) return;
-              if (Date.parse(l.expires) <= Date.now())
-                return openReview("clinic");
-              $("review-title").textContent =
-                "患者 " + l.patient.slice(0, 8) + " · " + l.member;
-              show(data);
-              // Recheck permissions on reopening, never retain a shared view indefinitely.
-              timer = setTimeout(
-                () => openReview("clinic"),
-                Math.min(55000, Date.parse(l.expires) - Date.now()),
+      const list = node("div");
+      const sync = node("p","正在讀取患者授權…");
+      box.append(list,sync);
+      let busy = false, previous;
+      const refresh = async () => {
+        if (busy || ticket !== epoch) return;
+        clearTimeout(timer);
+        busy = true;
+        try {
+          if (document.hidden) return;
+          // Expiry is enforced by the database clock in the visible_links policy.
+          const links = await result(db.from("care_links").select("*").eq("clinician",user.id));
+          if (ticket !== epoch) return;
+          const signature = JSON.stringify(links);
+          sync.textContent = "清單更新於 "+date(Date.now())+"，每 10 秒自動更新。";
+          if (previous === signature) return;
+          previous = signature;
+          list.replaceChildren(node("h2", "患者授權 · " + links.length + " 筆"),
+            node("p",links.length ? "開啟時會記錄您的帳號、讀取時間與紀錄範圍，供授權人查閱。"
+              : "目前沒有有效授權。請核對醫師帳號前八碼，並請患者確認畫面顯示「授權中」。"));
+            for (const l of links) {
+              list.append(
+                button(
+                  "授權 "+l.id.slice(0,8)+" · "+l.member +
+                    " · " +
+                    l.patient.slice(0, 8) +
+                    " · 至 " +
+                    date(l.expires),
+                  async () => {
+                    refreshLinks = null;
+                    const request = ++epoch;
+                    clearTimeout(timer);
+                    rows = [];
+                    filter();
+                    $("tools").hidden = true;
+                    status("正在取得授權紀錄…");
+                    let data;
+                    try { data = await store.getRecords(l); }
+                    catch (error) {
+                      if (request === epoch) status(error?.code === "PGRST202"
+                        ? "查看歷程尚未啟用，請管理員更新 care-sharing.sql。"
+                        : "讀取未完成。請更新授權清單，確認授權仍有效。");
+                      return;
+                    }
+                    if (request !== epoch) return;
+                    if (Date.parse(l.expires) <= Date.now())
+                      return openReview("clinic");
+                    $("review-title").textContent =
+                      "患者 " + l.patient.slice(0, 8) + " · " + l.member;
+                    show(data);
+                    // Recheck permissions on reopening, never retain a shared view indefinitely.
+                    timer = setTimeout(
+                      () => openReview("clinic"),
+                      Math.min(55000, Date.parse(l.expires) - Date.now()),
+                    );
+                  },
+                ),
               );
-            },
-          ),
-        );
-      }
+            }
+        } catch {
+          if (ticket !== epoch) return;
+          previous = undefined;
+          list.replaceChildren();
+          sync.textContent = "授權清單讀取失敗，將自動重試。也可按「更新授權清單」。";
+        } finally {
+          busy = false;
+          if (ticket === epoch) timer = setTimeout(refresh,10000);
+        }
+      };
+      refreshLinks = refresh;
+      await refresh();
       return;
     }
     let all;
@@ -723,6 +749,8 @@ window.ColorCare = (() => {
           [15, "本次看診（15 分鐘）"],
           ...[1,2,3,4].map(week => [week*10080,week*7+" 天（"+week+" 週）"]),
         ]);
+        const outcome = node("p","尚未分享。請按「同意分享所選範圍」並在彈出視窗確認。");
+        outcome.setAttribute("role","status");
         const future = node("input");
         future.type = "checkbox";
         const consent = node("label");
@@ -733,7 +761,7 @@ window.ColorCare = (() => {
             "p",
             "請先核對身分與下方日期範圍。分享包含照片、量測與日記。醫師可下載副本，撤回後已發出的圖片網址可能短暫有效。",
           ),
-          node("p","授權期限"), duration, consent,
+          node("p","授權期限"), duration, consent, outcome,
           button("同意分享所選範圍", async () => {
             if (ticket !== epoch) return;
             const [start, end] = bounds();
@@ -749,9 +777,11 @@ window.ColorCare = (() => {
               start > until
             )
               return alert("請確認日期。");
+            const count = rows.filter(r=>r.createdAt>=start && r.createdAt<=until).length;
             if (
               !confirm(
-                "同意將「" +
+                (count ? "目前有 "+count+" 筆雲端紀錄。" : "目前範圍內沒有雲端紀錄，醫師暫時看不到照片。")+
+                "\n同意將「" +
                   member() +
                   "」的照片、量測與日記分享給 " +
                   doctor.label +
@@ -764,21 +794,34 @@ window.ColorCare = (() => {
                   date(expires),
               )
             )
-              return;
-            await result(
-              db
-                .from("care_links")
-                .insert({
-                  patient: user.id,
-                  member: member(),
-                  clinician: doctor.id,
-                  since: new Date(start).toISOString(),
-                  until_at: new Date(until).toISOString(),
-                  expires: new Date(expires).toISOString(),
-                }),
-            );
-            invite = "";
-            if (ticket === epoch) page("review");
+              return void (outcome.textContent="已取消，未送出授權。");
+            outcome.textContent = "正在儲存授權…";
+            try {
+              const created = await result(db.from("care_links").insert({
+                patient: user.id, member: member(), clinician: doctor.id,
+                since: new Date(start).toISOString(),
+                until_at: new Date(until).toISOString(),
+                expires: new Date(expires).toISOString(),
+              }).select("id,patient,clinician,member,expires").single());
+              if (ticket !== epoch) return;
+              if (!created?.id || created.patient!==user.id || created.clinician!==doctor.id ||
+                  created.member!==member()) throw new Error("Missing receipt");
+              invite = "";
+              const receipt = node("p","分享成功 · 授權中 · 授權 "+created.id.slice(0,8)+
+                " · "+doctor.label+"（"+created.clinician.slice(0,8)+"） · "+created.member+
+                " · 至 "+date(created.expires)+"。目前範圍內有 "+count+" 筆雲端紀錄。"+
+                (count ? "請醫師核對授權編號。" : "尚無可查看的照片，請確認成員、日期及照片是否已上傳。"));
+              receipt.setAttribute("role","status");
+              page("review");
+              $("access").prepend(receipt);
+              receipt.scrollIntoView({block:"center"});
+            } catch (error) {
+              if (ticket !== epoch) return;
+              outcome.textContent = error?.code==="42501" ?
+                "授權寫入被拒絕（42501），請管理員檢查 care-sharing.sql 及登入帳號。" :
+                "未能確認授權"+(error?.code?"（"+error.code+"）":"")+"。請先按「更新授權與歷程」確認，再決定是否重試。";
+              outcome.scrollIntoView({block:"center"});
+            }
           }),
         );
       }),

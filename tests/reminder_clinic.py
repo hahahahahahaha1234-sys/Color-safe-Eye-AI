@@ -41,7 +41,7 @@ with sync_playwright() as w:
           return {
             select(){return this},eq(){return this},order(){return {data:[]}},
             maybeSingle(){return window.verified?{data:{code:"test",label:"測試醫師"}}:{error:{code:"PGRST205"}}},
-            gt(){return {data:[]}}
+            then(ok){ok({data:window.grants||[]})}
           }
         }
       })};""")
@@ -119,6 +119,14 @@ with sync_playwright() as w:
         expect(p.locator("#access")).to_contain_text("user@example.com")
         if verified:
             expect(p.locator("#access")).to_contain_text("測試醫師")
+            expect(p.locator("#access")).to_contain_text("患者授權 · 0 筆")
+            p.evaluate("""window.grants=[{id:"link-id",member:"我自己",patient:"patient",expires:new Date(Date.now()+900000).toISOString()}]""")
+            p.clock.fast_forward(11000)
+            expect(p.locator("#access")).to_contain_text("患者授權 · 1 筆")
+            expect(p.locator("#access")).to_contain_text("授權 link-id")
+            p.evaluate("window.grants=[]")
+            p.clock.fast_forward(11000)
+            expect(p.locator("#access")).to_contain_text("患者授權 · 0 筆")
             expect(p.locator("#doctor-invite-code")).to_have_text("test")
             expect(p.get_by_role("button",name="複製醫師邀請碼")).to_be_visible()
         else:
