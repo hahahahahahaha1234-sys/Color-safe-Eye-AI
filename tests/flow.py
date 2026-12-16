@@ -10,6 +10,9 @@ with sync_playwright() as w:
  p.on('pageerror',lambda e:(err.append(e),print(e)))
  p.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:') else r.abort())
  p.on('dialog',lambda d:d.accept('阿公') if d.type=='prompt' else d.accept())
+ p.add_init_script("""window.readings=[];
+ Object.defineProperty(window, 'speechSynthesis',{value:{speak:u=>readings.push(u.text),cancel:()=>{}}});
+ window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};""")
  p.goto('http://127.0.0.1:'+str(server.server_port))
  p.check('#consent-check')
  p.click('#enter-site')
@@ -23,8 +26,22 @@ with sync_playwright() as w:
  p.click('#keep')
  p.click('#add-member');p.click('#capture');check()
  assert p.is_disabled('#start-camera')
- for i in range(3):p.check(f'[name=triage-{i}][value=no]')
- p.click('#triage-form button')
+ p.check('#voice')
+ assert '第1題' in p.evaluate('readings.at(-1)')
+ p.check('[name=triage-0][value=yes]')
+ p.click('#triage-form button[type=submit]')
+ assert p.is_disabled('#start-camera') and '停止拍攝' in p.evaluate('readings.at(-1)')
+ for i in range(3):
+  p.check(f'[name=triage-{i}][value=no]')
+  if i<2:assert f'第{i+2}題' in p.evaluate('readings.at(-1)')
+ assert '確認並開始檢測' in p.evaluate('readings.at(-1)')
+ p.click('#triage-form button[type=submit]')
+ p.wait_for_timeout(350)
+ assert '開啟相機' in p.evaluate('readings.at(-1)')
+ assert 0 <= p.locator('#camera-frame').bounding_box()['y'] <= 25
+ assert p.locator('#start-camera').bounding_box()['y'] < 700
+ assert p.evaluate('document.activeElement.id')=='start-camera'
+ assert p.locator('#triage-form').bounding_box()['y'] < 0
  p.click('#start-camera');p.wait_for_function('document.querySelector("video").videoWidth>0')
  p.click('#take-photo')
  p.click('#diary summary');p.click('#symptoms label:nth-child(2)')

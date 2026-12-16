@@ -406,8 +406,42 @@
     const form = document.createElement("form");
     form.className = "panel";
     form.id = "triage-form";
-    form.innerHTML = '<h3>三秒診前預檢</h3><p>請依目前狀況回答全部三題。</p>' + triageQuestions.map(([q],i) => '<fieldset style="margin:12px 0;padding:12px;border:1px solid #aaa;border-radius:8px"><legend>'+(i+1)+'. '+q+'</legend><label><input required type="radio" name="triage-'+i+'" value="yes"> 是</label>　<label><input required type="radio" name="triage-'+i+'" value="no"> 否</label></fieldset>').join("") + '<button type="submit" class="btn btn-primary">確認並開始檢測</button><p id="triage-status" role="status"></p><a href="#health">就醫資訊與附近診所</a>';
-    document.querySelector(".camera-frame").before(form);
+    form.innerHTML = `
+      <h3>三秒診前預檢</h3>
+      <p>請依目前狀況，逐題點選「是」或「否」。</p>
+      ${triageQuestions.map(([q],i) => `
+        <fieldset>
+          <legend>${i+1}. ${q}</legend>
+          <label><input required type="radio" name="triage-${i}" value="yes"> 是</label>
+          <label><input required type="radio" name="triage-${i}" value="no"> 否</label>
+          <button type="button" class="btn btn-light read-question" aria-label="朗讀第 ${i+1} 題">朗讀這題</button>
+        </fieldset>`).join("")}
+      <button type="submit" class="btn btn-primary">確認並開始檢測</button>
+      <p id="triage-status" role="status"></p><a href="#health">就醫資訊與附近診所</a>`;
+    $("camera-guide").before(form);
+    const voice=$("voice"), repeat=$("repeat");
+    const supported=!!window.speechSynthesis && !!window.SpeechSynthesisUtterance;
+    voice.disabled=repeat.disabled=!supported;
+    $("voice-unavailable").hidden=supported;
+    const readQuestion=i=>care.speak(`第${i+1}題，${triageQuestions[i][0]} 請點選是或否。`);
+    function readStep(){
+      if (triageConfirmed) return care.speak($("hint").textContent);
+      const values=triageQuestions.map((_,i)=>form.elements["triage-"+i].value);
+      const blocked=values.indexOf("yes");
+      const next=values.indexOf("");
+      if (blocked>=0) care.speak(triageQuestions[blocked][1]);
+      else if (next>=0) readQuestion(next);
+      else care.speak("三題都已回答，請按確認並開始檢測。");
+    }
+    voice.onchange=()=>voice.checked?readStep():window.speechSynthesis?.cancel();
+    repeat.onclick=()=>{voice.checked=true;readStep();};
+    form.querySelectorAll(".read-question").forEach((button,i)=>{
+      button.hidden=!supported;
+      button.onclick=()=>{voice.checked=true;readQuestion(i);};
+    });
+    form.addEventListener("invalid", event=>{
+      if(event.target===form.querySelector("input:invalid"))readStep();
+    },true);
     function lock() {
       triageConfirmed = false;
       stopCamera();
@@ -416,14 +450,26 @@
       $("image-upload").disabled = true;
       checkTriage();
     }
-    form.addEventListener("change", lock);
+    form.addEventListener("change", event=>{
+      lock();
+      if(event.target.type==="radio")readStep();
+    });
     form.addEventListener("submit", event => {
       event.preventDefault();
       triageConfirmed = checkTriage(false);
       $("start-camera").disabled = !triageConfirmed || !!stream;
       $("image-upload").disabled = !triageConfirmed;
       checkTriage();
-      if(triageConfirmed)$("assist").scrollIntoView({block:"start"});
+      if(!triageConfirmed){
+        readStep();
+        $("triage-status").scrollIntoView({block:"nearest"});
+        return;
+      }
+      care.prompt("預檢完成。請按開啟相機，或選擇已有的照片。");
+      $("start-camera").focus({preventScroll:true});
+      const header=document.querySelector(".site-header");
+      const offset=getComputedStyle(header).position==="sticky"?header.getBoundingClientRect().bottom:0;
+      window.scrollBy({top:$("camera-frame").getBoundingClientRect().top-offset-12,behavior:"instant"});
     });
     lock();
   }
@@ -567,6 +613,7 @@
       });
       nav.classList.remove("open");
       toggle.setAttribute("aria-expanded", "false");
+      if(key==="analysis" && $("voice").checked && !triageConfirmed) $("repeat").click();
       if (updateHash) history.replaceState(null, "", "#page-" + key);
       window.scrollTo({ top: 0, behavior: "auto" });
     }

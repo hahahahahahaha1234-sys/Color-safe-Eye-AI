@@ -14,10 +14,10 @@
   <script src="modules/eye-analyzer.js" defer></script>
   <script src="analysis.js?v=20261216b" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
-  <link rel="stylesheet" href="care.css?v=20261216b">
+  <link rel="stylesheet" href="care.css?v=20261216d">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=20261216b" defer></script>
-  <script src="app.js?v=20261216c" defer></script>
+  <script src="care.js?v=20261216d" defer></script>
+  <script src="app.js?v=20261216d" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -195,10 +195,13 @@
             <strong id="subject"></strong><p class="save-note"></p>
             <label><input id="voice" type="checkbox"> 語音引導</label>
             <button id="repeat">再聽一次</button>
+            <p id="voice-unavailable" hidden>此瀏覽器不支援朗讀，請依畫面文字作答。</p>
+          </div>
+          <div class="care" id="camera-guide">
             <label><input id="auto" type="checkbox"> 穩定後倒數 3 秒自動拍照</label>
             <p id="hint" role="status">請確認雙眼與貼紙都入鏡。系統不會自動辨識貼紙。</p>
           </div>
-          <div class="camera-frame"><video id="camera-video" autoplay playsinline muted hidden></video><canvas id="eye-overlay" aria-hidden="true" hidden></canvas><img id="image-preview" alt="上傳或拍攝的眼部影像預覽" hidden><span id="camera-placeholder">相機畫面將顯示於此</span><span id="eye-tracking-status" class="tracking-status" hidden>眼部定位載入中…</span></div>
+          <div class="camera-frame" id="camera-frame" role="region" aria-label="相機預覽"><video id="camera-video" autoplay playsinline muted hidden></video><canvas id="eye-overlay" aria-hidden="true" hidden></canvas><img id="image-preview" alt="上傳或拍攝的眼部影像預覽" hidden><span id="camera-placeholder">相機畫面將顯示於此</span><span id="eye-tracking-status" class="tracking-status" hidden>眼部定位載入中…</span></div>
           <div class="button-row">
             <button id="start-camera" class="btn btn-primary">開啟相機</button>
             <button id="take-photo" class="btn btn-outline" disabled>拍攝照片</button>

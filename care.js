@@ -355,13 +355,6 @@ window.ColorCare = (() => {
     $("past").onclick = $("see-last").onclick = () => openReview("personal");
     $("visit").onclick = () => openReview("visit");
     $("clinics").onclick = () => $("nearby-eye-clinics").click();
-    $("voice").disabled = $("repeat").disabled = !window.speechSynthesis;
-    $("voice").onchange = () =>
-      $("voice").checked ? speak($("hint").textContent) : stop();
-    $("repeat").onclick = () => {
-      $("voice").checked = true;
-      speak($("hint").textContent);
-    };
     $("auto").onchange = stop;
     for (const name of [
       "沒有不舒服",
@@ -878,6 +871,7 @@ window.ColorCare = (() => {
     removeGuest,
     track,
     stop,
+    speak,
     prompt: promptHint,
   };
 })();

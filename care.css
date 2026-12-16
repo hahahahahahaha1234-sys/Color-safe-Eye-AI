@@ -349,3 +349,16 @@ body:has(#page-choice:not([hidden])) .main-nav {
   padding: 0.5em 0;
   min-height: 52px;
 }
+#triage-form fieldset {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #78999d;
+  border-radius: 12px;
+}
+#triage-form .read-question {
+  display: block;
+  min-height: 48px;
+  margin-top: 6px;
+}
+#camera-guide { padding: .65em; }
+#camera-placeholder { color: #163b50; font-size: var(--care-size); }
