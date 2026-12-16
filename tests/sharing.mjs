@@ -17,8 +17,7 @@ await run(`create role anon;create role authenticated;
  grant usage on schema auth,storage to authenticated;grant select on storage.objects to authenticated;`);
 for (const f of ["supabase-setup.sql", "care-sharing.sql", "care-sharing.sql"])
   await run(fs.readFileSync(f, "utf8"));
-await run(`grant select,insert,delete on public.eye_records to authenticated;
-insert into public.care_clinicians(id,label) values ('${c}','Dr');
+await run(`insert into public.care_clinicians(id,label) values ('${c}','Dr');
 insert into public.eye_records(user_id,image_path,analysis_report) values ('${p}','${p}/a','{"member":"A"}'),('${p}','${p}/b','{"member":"B"}');
 insert into storage.objects values ('eye-images','${p}/a'),('eye-images','${p}/b');
 set role authenticated;`);
@@ -30,7 +29,17 @@ async function count(n) {
   }
 }
 await as(p);
+await run(`insert into public.eye_records(user_id,image_path)
+  values ('${p}','${p}/test') returning *;`);
+await run(`delete from public.eye_records where image_path='${p}/test';`);
 await count(2);
+await as(d);
+try {
+  await run(`insert into public.eye_records(user_id,image_path) values ('${p}','${p}/other')`);
+  throw Error("Cross-account write allowed");
+} catch (e) {
+  if (e.code !== "42501") throw e;
+}
 await as(c);
 await count(0);
 await as(p);

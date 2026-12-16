@@ -49,3 +49,6 @@ using (bucket_id = 'eye-images' and (storage.foldername(name))[1] = auth.uid()::
 
 ALTER TABLE public.eye_records ADD COLUMN IF NOT EXISTS analysis_report jsonb;
 INSERT INTO storage.buckets (id, name, public) VALUES ('eye-images', 'eye-images', false) ON CONFLICT (id) DO UPDATE SET public = false;
+
+-- Table privileges are required in addition to the per-record policies above.
+grant select, insert, delete on table public.eye_records to authenticated;
