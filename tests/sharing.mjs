@@ -47,14 +47,34 @@ await run(
   `insert into public.care_links(clinician,member,since,until_at,expires)values('${c}','A',now()-interval '1 day',now(),now()+interval '1 day')`,
 );
 await as(c);
-await count(1);
-await run("delete from public.eye_records");
-await count(1);
+const link=(await db.query("select id from care_links")).rows[0].id;
+const read=()=>db.query("select * from care_open($1)",[link]);
+async function denied(fn) {
+  try { await fn(); throw Error("Access should be denied"); }
+  catch (e) { if(e.code!=="42501") throw e; }
+}
+await count(0);
+if((await read()).rows.map(r=>r.image_path).join()!==p+"/a") throw Error("Wrong scope");
+if((await db.query("select * from storage.objects")).rows.length!==1) throw Error("Photo missing");
+if((await db.query("select * from care_events")).rows.length) throw Error("Log exposed");
+await run("delete from public.eye_records; delete from care_links");
 await as(d);
+await denied(read);
 await count(0);
 await as(p);
+await count(2);
+await denied(()=>run("delete from care_events"));
 await run("delete from care_links");
+const events=(await db.query("select action,cardinality(record_ids) n from care_events order by occurred_at")).rows;
+if(events.map(e=>e.action).join()!=="grant,read,revoke" || events[1].n!==1) throw Error("Missing events");
 await as(c);
+await denied(read);
 await count(0);
-console.log("RLS checks passed");
+await run("reset role");
+await run(`insert into care_links(id,patient,clinician,member,since,until_at,expires)
+ values('${link}','${p}','${c}','A',now()-interval '2 days',now()-interval '1 day',now()-interval '1 hour');
+ set role authenticated`);
+await denied(read);
+await count(0);
+console.log("RLS and access history checks passed");
 await db.close();

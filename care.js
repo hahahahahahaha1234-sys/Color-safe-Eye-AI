@@ -333,6 +333,7 @@ window.ColorCare = (() => {
       prefs.setItem("care-mode", "family");
       api.go("family");
     };
+    $("history-trend").onclick = () => openReview("personal");
     $("professional").onclick = () => {
       prefs.setItem("care-mode", "clinic");
       openReview("clinic");
@@ -490,7 +491,8 @@ window.ColorCare = (() => {
           .gt("expires", new Date().toISOString()),
       );
       if (ticket !== epoch) return;
-      box.append(node("h2", "患者授權 · " + links.length + " 筆"));
+      box.append(node("h2", "患者授權 · " + links.length + " 筆"),
+        node("p","開啟時會記錄您的帳號、讀取時間與紀錄範圍，供授權人查閱。"));
       for (const l of links) {
         box.append(
           button(
@@ -506,7 +508,14 @@ window.ColorCare = (() => {
               filter();
               $("tools").hidden = true;
               status("正在取得授權紀錄…");
-              const data = await store.getRecords(l);
+              let data;
+              try { data = await store.getRecords(l); }
+              catch (error) {
+                if (request === epoch) status(error?.code === "PGRST202"
+                  ? "查看歷程尚未啟用，請管理員更新 care-sharing.sql。"
+                  : "讀取未完成。請更新授權清單，確認授權仍有效。");
+                return;
+              }
               if (request !== epoch) return;
               if (Date.parse(l.expires) <= Date.now())
                 return openReview("clinic");
@@ -524,7 +533,13 @@ window.ColorCare = (() => {
       }
       return;
     }
-    const all = user ? await store.getRecords() : await guests();
+    let all;
+    try { all = user ? await store.getRecords() : await guests(); }
+    catch (error) {
+      if (!user || mode !== "visit" || ticket !== epoch) throw error;
+      status("影像未載入，仍可查看或撤銷現有授權。");
+      return sharing(box,ticket,false);
+    }
     if (ticket !== epoch) return;
     show(all.filter((r) => r.member === member()));
     if (mode === "personal") {
@@ -549,7 +564,7 @@ window.ColorCare = (() => {
       });
     }
   }
-  async function sharing(box, ticket) {
+  async function sharing(box, ticket, allowNew=true) {
     const db = store.getClient();
     const links = await result(
       db
@@ -560,27 +575,54 @@ window.ColorCare = (() => {
     );
     if (ticket !== epoch) return;
     box.append(node("h2", "跨裝置分享 · " + member()));
+    const log = node("details");
+    log.append(node("summary", "授權與查看歷程（最近 50 筆）"));
+    const events = await result(db.from("care_events")
+      .select("clinician,label,action,occurred_at,record_ids,link_id")
+      .eq("patient",user.id).eq("member",member())
+      .order("occurred_at",{ascending:false}).limit(50)).catch(()=>null);
+    if (ticket !== epoch) return;
+    const names = new Map();
+    if (events) {
+      if (!events.length) log.append(node("p","尚無歷程。"));
+      for (const event of events) {
+        if (!names.has(event.clinician)) names.set(event.clinician,event.label);
+        const action = {grant:"同意分享",revoke:"撤銷授權",
+          read:"讀取 " + event.record_ids.length + " 筆紀錄"}[event.action];
+        const entry = node("div");
+        entry.append(node("p",date(event.occurred_at)+" · "+event.label+"（"+
+          event.clinician.slice(0,8)+"） · "+action+" · 授權 "+event.link_id.slice(0,8)));
+        if (event.record_ids.length) {
+          const dates = node("details");
+          dates.append(node("summary","查看紀錄日期"));
+          const ids = new Set(event.record_ids);
+          for (const r of rows) if (ids.delete(r.id)) dates.append(node("p",date(r.createdAt)));
+          if (ids.size) dates.append(node("p",ids.size+" 筆已刪除或未載入"));
+          entry.append(dates);
+        }
+        log.append(entry);
+      }
+      box.append(log);
+    } else box.append(node("p","歷程無法載入。請重新整理或請管理員更新 care-sharing.sql。"));
+    box.append(button("更新授權與歷程",()=>page("review")));
     for (const link of links) {
-      const item = node("div");
-      item.append(
-        node(
-          "p",
-          "醫療帳號 " +
-            link.clinician.slice(0, 8) +
-            " · " +
-            date(link.since) +
-            " 至 " +
-            date(link.until_at) +
-            "，授權到 " +
-            date(link.expires),
-        ),
-        button("取消授權", async () => {
-          await result(db.from("care_links").delete().eq("id", link.id));
-          item.replaceChildren(node("p", "已取消。已下載的資料不會消失。"));
-        }),
-      );
+      const item = node("article",null,"box");
+      const who = (names.get(link.clinician)||"醫療帳號")+"（"+link.clinician.slice(0,8)+"）";
+      const active = Date.parse(link.expires)>Date.now();
+      item.append(node("h3",who+" · "+(active?"授權中":"已到期")),
+        node("p","授權 "+link.id.slice(0,8)+" · 紀錄範圍 "+date(link.since)+" 至 "+
+          date(link.until_at)+"，授權到 "+date(link.expires)));
+      if (active) item.append(button("撤銷授權",async()=>{
+        if(ticket!==epoch || !confirm("撤銷 "+who+" 對「"+member()+"」的這筆授權？其他授權與已下載的副本會保留。"))return;
+        const removed = await result(db.from("care_links").delete().eq("id",link.id)
+          .eq("patient",user.id).select("id").single());
+        if (ticket===epoch && removed.id===link.id) page("review");
+      }));
       box.append(item);
     }
+    if (!events || !allowNew) return;
+    box.append(node("h3","新增醫師授權"),
+      node("p","請先取得本人同意。預設只分享已建立的紀錄，可在下方「顯示範圍」縮小日期範圍。"));
     const code = node("input");
     code.value = invite;
     code.placeholder = "貼上醫師邀請碼";
@@ -595,6 +637,7 @@ window.ColorCare = (() => {
         const doctor = await result(
           db.rpc("care_lookup_code", { token }).maybeSingle(),
         );
+        if (code.value.trim().split("#invite=").pop() !== token) return;
         if (ticket !== epoch || !doctor || doctor.id === user.id) {
           panel.textContent = "查無可連結的醫師。";
           return;
@@ -602,15 +645,20 @@ window.ColorCare = (() => {
         const duration = select("授權期限", [
           [15, "本次看診（15 分鐘）"],
           [1440, "一天"],
-          [43200, "30 天，含後續新增紀錄"],
+          [10080, "7 天"],
+          [43200, "30 天"],
         ]);
+        const future = node("input");
+        future.type = "checkbox";
+        const consent = node("label");
+        consent.append(future," 另同意分享期限內的新增紀錄（受所選結束日限制）");
         panel.append(
           node("h2", doctor.label + " · " + doctor.id.slice(0, 8)),
           node(
             "p",
             "請先核對身分與下方日期範圍。分享包含照片、量測與日記。醫師可下載副本，撤回後已發出的圖片網址可能短暫有效。",
           ),
-          duration,
+          node("p","授權期限"), duration, consent,
           button("同意分享所選範圍", async () => {
             if (ticket !== epoch) return;
             const [start, end] = bounds();
@@ -618,7 +666,7 @@ window.ColorCare = (() => {
               expires = now + Number(duration.value) * 60000;
             const until = Math.min(
               end,
-              duration.value === "43200" ? expires : now,
+              future.checked ? expires : now,
             );
             if (
               !Number.isFinite(start) ||
@@ -633,9 +681,10 @@ window.ColorCare = (() => {
                   "」的照片、量測與日記分享給 " +
                   doctor.label +
                   "？\n" +
-                  date(start) +
+                  (start ? date(start) : "最早紀錄") +
                   " 至 " +
                   date(until) +
+                  (until>now?"（含新增紀錄）":"（僅已建立的紀錄）") +
                   "\n授權到 " +
                   date(expires),
               )
@@ -677,13 +726,23 @@ window.ColorCare = (() => {
     filter();
   }
   const fmt = (v) => (Number.isFinite(v) ? v.toFixed(2) : "—");
+  function validColor(r) {
+    return typeof r.quality === "string" && r.quality.startsWith("通過") &&
+      Number.isFinite(r.measurements?.scleraRed) && Number.isFinite(r.measurements?.scleraYellow);
+  }
+  function conditions(r) {
+    return [
+      "裝置　"+(r.device || "未記錄"),
+      "光線與畫質　"+(r.captureConditions || "未記錄"),
+      "校色　"+(r.calibration || "未記錄"),
+      "演算法　"+(r.algorithmVersion || "未記錄"),
+    ].join("\n");
+  }
   function details(r) {
     const m = r.measurements || {};
     const lines = [
       r.quality,
-      r.calibration,
-      r.captureConditions,
-      "眼白 a* " + fmt(m.scleraRed) + "　b* " + fmt(m.scleraYellow),
+      conditions(r),
     ];
     for (const [key, title] of [
       ["left", "影像左側"],
@@ -727,6 +786,15 @@ window.ColorCare = (() => {
     layer.append(img);
     frame.append(layer);
     card.append(node("h2", date(r.createdAt)), frame, node("p", summary(r)));
+    if (full) {
+      const data = node("details");
+      data.open = mode !== "personal" || full === "compare";
+      data.append(node("summary",validColor(r)
+        ? "眼白 a* "+fmt(r.measurements.scleraRed)+" ／ b* "+fmt(r.measurements.scleraYellow)
+        : "量測不足，未納入趨勢"),
+        node("p",mode==="personal" ? conditions(r) : details(r),"small-data"));
+      card.append(data);
+    }
     if (full && mode !== "personal") {
       if (
         typeof r.overlay === "string" &&
@@ -743,22 +811,23 @@ window.ColorCare = (() => {
           }),
         );
       }
-      card.append(node("p", details(r), "small-data"));
+
     }
     return card;
   }
   function trend(host) {
-    const records = visible
-      .filter(
-        (r) =>
-          r.quality?.startsWith("通過") &&
-          Number.isFinite(r.measurements?.scleraRed) &&
-          Number.isFinite(r.measurements?.scleraYellow),
-      )
-      .reverse();
-    if (records.length < 2) return;
+    const records = visible.filter(validColor).reverse();
+    host.append(node("h2","個人影像趨勢"),
+      node("p","有效量測 "+records.length+" / "+visible.length+
+        " 筆。僅採用品質通過且眼白 a*、b* 齊全的紀錄。亮度與曝光為影像指標，無法代表環境照度。"));
+    if (records.length < 2) {
+      host.append(node("p","至少需要兩筆有效量測才能畫出趨勢。"));
+      return;
+    }
+    const contexts = new Set(records.map(r => JSON.stringify([r.device,r.calibration,r.algorithmVersion])));
+    if (contexts.size>1) host.append(node("p","裝置、校色或演算法資訊不一致，請先比對拍攝條件。"));
     const earlier = records.slice(0, -1).slice(-14);
-    if (earlier.length >= 7) {
+    if (earlier.length >= 7 && contexts.size===1) {
       const latest = records.at(-1).measurements;
       const diff = (key) =>
         fmt(
@@ -803,7 +872,7 @@ window.ColorCare = (() => {
           .map((r, i) =>
             [
               8 + (i * 584) / (records.length - 1),
-              140 - (r.measurements[key] - min) * 130,
+              140 - (r.measurements[key] - min) * 130 / range,
             ].join(","),
           )
           .join(" "),
@@ -811,13 +880,13 @@ window.ColorCare = (() => {
       graph.append(line);
     }
     host.append(
-      node("h2", "眼白色彩趨勢 · 通過品質檢查的紀錄"),
+      node("p",date(records[0].createdAt)+" 至 "+date(records.at(-1).createdAt)),
       node(
         "p",
         "實線 a* ／ 虛線 b*　由舊到新，等距排列。範圍 " +
           fmt(min) +
           " 至 " +
-          fmt(Math.max(...values)),
+          fmt(min + range),
       ),
       graph,
     );
@@ -825,7 +894,7 @@ window.ColorCare = (() => {
   function filter() {
     $("dates").hidden = $("period").value !== "-1";
     const [a, b] = bounds();
-    visible = rows.filter((r) => r.createdAt >= a && r.createdAt <= b);
+    visible = rows.filter((r) => r.createdAt >= a && r.createdAt <= b).sort((x,y)=>y.createdAt-x.createdAt);
     const host = $("comparison"),
       list = $("timeline");
     host.replaceChildren();
@@ -838,15 +907,17 @@ window.ColorCare = (() => {
         : "此範圍沒有紀錄，請檢查日期或先拍照。",
     );
     if (!visible.length) return;
+    trend(host);
     if (visible.length > 1) {
       const choices = visible.map((r, i) => [i, date(r.createdAt)]);
       const left = select("第一張照片", choices),
         right = select("第二張照片", choices);
-      right.selectedIndex = 1;
+      const dayOf = r => new Date(r.createdAt).toDateString();
+      right.selectedIndex = Math.max(1,visible.findIndex(r=>dayOf(r)!==dayOf(visible[0])));
       const pair = node("div", null, "pair");
       const draw = () =>
         pair.replaceChildren(
-          ...[left, right].map((el) => photo(visible[el.selectedIndex], true)),
+          ...[left, right].map((el) => photo(visible[el.selectedIndex], "compare")),
         );
       left.onchange = right.onchange = draw;
       host.append(
@@ -857,7 +928,7 @@ window.ColorCare = (() => {
         pair,
       );
       draw();
-      if (mode !== "personal") trend(host);
+
     }
     for (const r of visible) {
       const card = photo(r, true);
@@ -873,8 +944,8 @@ window.ColorCare = (() => {
         return [
           new Date(r.createdAt).toISOString(),
           ...[
-            m.scleraRed,
-            m.scleraYellow,
+            validColor(r) ? m.scleraRed : null,
+            validColor(r) ? m.scleraYellow : null,
             m.pupilBrightness,
             m.periIrisColor,
           ].map((v) => (Number.isFinite(v) ? v : "")),

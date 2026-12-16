@@ -49,16 +49,18 @@
   async function getRecords(link) {
     const user = await getUser();
     const db = getClient();
-    let query = db.from("eye_records").select("*").eq("user_id",link?.patient || user.id);
-    if(link) query=query.gte("created_at",link.since).lte("created_at",link.until_at);
+    if (link && link.clinician !== user.id) throw new Error("授權帳號不符");
+    const query = link ? db.rpc("care_open", {link_key:link.id})
+                       : db.from("eye_records").select("*").eq("user_id",user.id);
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
     return await Promise.all((data || []).filter(row=>!link || (row.analysis_report?.member??"我自己")===link.member).map(async row => {
-      const { data: signed, error: signedError } = await db.storage.from("eye-images").createSignedUrl(row.image_path, link ? 60 : 300);
+      const { data: signed, error: signedError } = await db.storage.from("eye-images").createSignedUrl(row.image_path, link ? Math.max(1,Math.min(60,Math.floor((Date.parse(link.expires)-Date.now())/1000))) : 300);
       if (signedError) throw signedError;
       return {
         id: row.id, createdAt: new Date(row.created_at).getTime(), sourceName: row.source_name,
         quality: row.quality, calibration: row.calibration, imageUrl: signed.signedUrl,
+        device:row.device, algorithmVersion:row.algorithm_version,
         imagePath: row.image_path, captureConditions:row.capture_conditions,
         member: row.analysis_report?.member ?? "我自己", diary: row.analysis_report?.diary,
         overlay: row.analysis_report?.overlay, measurements: row.analysis_report?.measurements,

@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   let stream = null;
   let currentImageData = null;
-  let currentSource = "";
+  let currentSource = "", captureDevice = "";
   let faceMesh = null;
   let trackingFrame = null;
   let lastFrameTime = -1;
@@ -146,6 +146,13 @@
     canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
     currentImageData = canvas.toDataURL("image/jpeg", .88);
     currentSource = "相機拍攝";
+    const facing = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+    const camera = {user:"前鏡頭",environment:"後鏡頭"}[facing] || "相機";
+    const platform = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "iOS" :
+      /Android/.test(navigator.userAgent) ? "Android" :
+      /Windows/.test(navigator.userAgent) ? "Windows" :
+      /Macintosh/.test(navigator.userAgent) ? "Mac／iPad" : "其他";
+    captureDevice = platform + " · " + camera + " · " + canvas.width + " × " + canvas.height;
     showPreview(currentImageData);
     await stopCamera();
     care.prompt("已拍好，請按檢查並儲存照片。");
@@ -164,6 +171,7 @@
       if (!checkTriage()) return;
       currentImageData = data;
       currentSource = file.name;
+      captureDevice = "上傳照片（原裝置未知）";
       await stopCamera();
       showPreview(currentImageData);
       setStatus("圖片已載入。請確認影像品質，再儲存紀錄。");
@@ -214,7 +222,7 @@
       if(owner!==currentUser?.id || member!==care.member())return;
       if(!record.imageData){setStatus("沒有找到雙眼，請重新拍攝。");return;}
       if(!record.quality.startsWith("通過") && !confirm("照片品質不足，建議重拍。仍要保留這張照片嗎？"))return;
-      Object.assign(record,{member,diary});
+      Object.assign(record,{member,diary,device:captureDevice});
       if(owner) await ColorSafeStorage.addRecord(record,owner);
       else await care.saveGuest(record);
       if(owner!==currentUser?.id || member!==care.member() || image!==currentImageData)return;

@@ -25,12 +25,12 @@ async function createRecord(imageData,sourceName){
  const pts=[...analyzer.eyeIndices.left.contour,...analyzer.eyeIndices.right.contour].map(i=>lm[i]);
  const x=Math.max(0,Math.floor(Math.min(...pts.map(p=>p.x))*raw.width-20)),y=Math.max(0,Math.floor(Math.min(...pts.map(p=>p.y))*raw.height-30)),w=Math.min(raw.width-x,Math.ceil(Math.max(...pts.map(p=>p.x))*raw.width-x+20)),h=Math.min(raw.height-y,Math.ceil(Math.max(...pts.map(p=>p.y))*raw.height-y+30));
  const crop=canvas(w,h);const ctx=crop.getContext("2d");ctx.drawImage(raw,x,y,w,h,0,0,w,h);record.imageData=crop.toDataURL("image/jpeg",.9);
- const d=ctx.getImageData(0,0,w,h).data;let n=0,sum=0,sq=0,clip=0;const gray=i=>(d[i]+d[i+1]+d[i+2])/3;
- for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){const k=(j*w+i)*4,v=gray(k),lap=4*v-gray(k-4)-gray(k+4)-gray(k-w*4)-gray(k+w*4);sum+=lap;sq+=lap*lap;n++;if(v<10||v>245)clip++;}
+ const d=ctx.getImageData(0,0,w,h).data;let n=0,sum=0,sq=0,clip=0,brightness=0;const gray=i=>(d[i]+d[i+1]+d[i+2])/3;
+ for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){const k=(j*w+i)*4,v=gray(k),lap=4*v-gray(k-4)-gray(k+4)-gray(k-w*4)-gray(k+w*4);brightness+=v;sum+=lap;sq+=lap*lap;n++;if(v<10||v>245)clip++;}
  const blur=n?sq/n-(sum/n)**2:0;const exposure=n?clip/n:1;
  const open=[ [159,145,33,133],[386,374,263,362] ].every(([t,b,l,r])=>Math.hypot((lm[t].x-lm[b].x)*raw.width,(lm[t].y-lm[b].y)*raw.height)>0.10*Math.hypot((lm[l].x-lm[r].x)*raw.width,(lm[l].y-lm[r].y)*raw.height));
  const good=s.reliable&&open&&w>=100&&blur>=20&&exposure<.35;
- record.quality=good?"通過初步品質檢查":"品質不足，建議重拍";record.captureConditions="清晰度指標 "+blur.toFixed(1)+"；極端曝光 "+(exposure*100).toFixed(1)+"%";
+ record.quality=good?"通過初步品質檢查":"品質不足，建議重拍";record.captureConditions="眼部影像平均亮度 "+(n?(brightness/n).toFixed(0)+"/255":"未取得")+"；清晰度指標 "+blur.toFixed(1)+"；極端曝光 "+(exposure*100).toFixed(1)+"%";
  record.measurements={regionRGB:features.color.rgb,regionHSV:features.color.hsv,leftEye:s.left,rightEye:s.right,scleraYellow:s.reliable?s.bStar:null,scleraRed:s.reliable?s.aStar:null,pupilBrightness:features.color.optics.pupilCenterLStar,periIrisColor:features.color.optics.cornealRingGradient,optics:features.color.optics};
  const overlay=canvas(w,h);
  const mapped=lm.map(p=>({...p,x:(p.x*raw.width-x)/w,y:(p.y*raw.height-y)/h}));

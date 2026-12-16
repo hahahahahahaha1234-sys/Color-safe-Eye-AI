@@ -56,8 +56,21 @@ with sync_playwright() as w:
  p.click('#past');p.wait_for_timeout(100);assert not p.locator('#timeline img').count()
  p.click('#back-home');p.select_option('#member','阿公')
  p.evaluate("""async()=>ColorCare.saveGuest({...((await ColorCare.guests())[0]), createdAt:Date.now()})""")
+ p.evaluate("""async()=>{
+    const sample=(await ColorCare.guests())[0];
+    await ColorCare.saveGuest({...sample,createdAt:Date.now()-86400000,device:"後鏡頭",
+      algorithmVersion:"v1",calibration:"未校色",captureConditions:"亮度 120/255",
+      measurements:{scleraRed:-15,scleraYellow:35}});
+    await ColorCare.saveGuest({...sample,createdAt:Date.now()-172800000,quality:"品質不足"});
+ }""")
+ p.click('#past');p.wait_for_selector('#comparison svg');check()
+ assert "有效量測 3 / 4" in p.inner_text('#comparison')
+ assert "後鏡頭" in p.inner_text('#comparison') and "亮度 120" in p.inner_text('#comparison')
+ assert p.evaluate("""[...document.querySelectorAll('#comparison polyline')].every(l=>
+  l.points.length===3 && [...l.points].every(p=>p.y>=0 && p.y<=150))""")
+ p.click('#back-home')
  p.click('#visit');p.wait_for_selector('#comparison img');check()
- assert p.locator('#timeline img').count()==2
+ assert p.locator('#timeline img').count()==4
  p.select_option('#period','-1');assert not p.locator('#timeline img').count()
  p.click('[data-go=choice]');p.click('#professional');check()
  p.click('#access button');check()
