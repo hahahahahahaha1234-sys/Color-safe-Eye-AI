@@ -68,9 +68,11 @@
     Object.assign(overlay.style,{width:w*scale+"px",height:h*scale+"px",left:(rect.width-w*scale)/2+"px",top:(rect.height-h*scale)/2+"px",right:"auto",bottom:"auto"});
     overlay.getContext("2d").clearRect(0,0,w,h);overlay.hidden=false;badge.hidden=false;
     const points=results.multiFaceLandmarks?.[0];
-    care.track(points,video);
-    if(points){new EyeAnalyzer(video,overlay).drawEyeRegions(points);}
-    badge.textContent=points?"雙眼已定位":"請正面面向鏡頭";
+    const analyzer=new EyeAnalyzer(video,overlay);
+    const framed=ColorSafeAnalysis.bothInFrame(analyzer,points);
+    care.track(framed ? points : null,video);
+    if(framed)analyzer.drawEyeRegions(points);
+    badge.textContent=framed?"雙眼已定位":"請讓雙眼完整入鏡";
   }
 
   async function ensureFaceMesh() {
@@ -155,7 +157,7 @@
       $("take-photo").disabled = false;
       $("stop-camera").disabled = false;
       await video.play();
-      care.prompt("請正面看鏡頭，雙眼自然張開。");
+      care.prompt("請平視鏡頭，讓兩側眼角完整入鏡。");
       setStatus("相機已啟用。請正面面向鏡頭，系統會嘗試即時標示雙眼輪廓與虹膜位置。");
       runEyeTracking();
     } catch (error) {
@@ -232,16 +234,18 @@
     const visual=record.visual;
     check("eye-location",visual?.manual?"手動框選":record.located?"完成":record.located===false?"未定位":"未記錄",
       record.located?"ok":"",visual?.manual?"僅保存照片，未進行量測":"左右眼分區定位");
-    const sharp=visual?.sharp;
-    check("image-clarity",sharp===true?"通過":sharp===false?"指標偏低":quality.startsWith("通過")?"通過":"未單獨記錄",
-      sharp===true?"ok":sharp===false?"warn":"","清晰度與眼白取樣分開判斷");
+    const pixels=visual?.pixels;
+    check("image-clarity",pixels?(pixels.adequate?"充足":"不足"):"未單獨記錄",
+      pixels?(pixels.adequate?"ok":"warn"):"",
+      pixels?"雙眼跨度 "+pixels.span+" px，眼白 ROI 有效取樣（左／右）"+pixels.left+"／"+pixels.right+"，每側至少 "+pixels.minimum+" 點。":"未評估雙眼像素");
     const rgbw=visual?.balance?.kind==="rgbw" && !!visual.processed;
     check("sticker-status",rgbw?"已套用":calibration==="未記錄"?"未記錄":"未校色",
       rgbw?"ok":"warn",rgbw?"手動取樣四色，未經臨床驗證":"白平衡不等於 RGBW 校色");
     $("quality-tips").textContent=visual?.issues?.join("。")||"";
     const conditions = record.captureConditions;
-    check("capture-condition",conditions && conditions!=="未取得" ? "已記錄" : "未取得",
-      "",conditions || "無拍攝條件資料");
+    check("capture-condition",visual?.exposed===true?"曝光合適":visual?.exposed===false?"曝光異常":
+      conditions && conditions!=="未取得" ? "已記錄" : "未取得",
+      visual?.exposed===true?"ok":visual?.exposed===false?"warn":"",conditions || "無拍攝條件資料");
     for (const [id,value] of [["sclera-yellow",m.scleraYellow],["sclera-red",m.scleraRed],
       ["pupil-brightness",m.pupilBrightness],["iris-color",m.periIrisColor]]) {
       $(id).textContent = fmt(value);

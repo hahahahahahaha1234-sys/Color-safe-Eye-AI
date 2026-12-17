@@ -674,15 +674,18 @@ class EyeAnalyzer {
         if (irisPoints.length) {
             const cx = irisPoints.reduce((v,p)=>v+p.x,0) / irisPoints.length;
             const cy = irisPoints.reduce((v,p)=>v+p.y,0) / irisPoints.length;
-            let radius = 0;
-            irisPoints.forEach(p => {
-                radius = Math.max(radius, Math.hypot(p.x-cx, p.y-cy));
-            });
-            radius = Math.max(10, radius * 1.28);
+            // The crop is stretched independently on each axis. Measure the
+            // radius in source pixels, then project it to the sampling grid.
+            const scaleX = canvas.width / (box.width * sourceWidth);
+            const scaleY = canvas.height / (box.height * sourceHeight);
+            const radius = 1.28 * Math.max(...irisPoints.map(p =>
+                Math.hypot((p.x-cx)/scaleX, (p.y-cy)/scaleY)
+            ));
 
             maskCtx.globalCompositeOperation = "destination-out";
             maskCtx.beginPath();
-            maskCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+            maskCtx.ellipse(cx, cy, Math.max(10, radius*scaleX),
+                Math.max(10, radius*scaleY), 0, 0, Math.PI * 2);
             maskCtx.fill();
             maskCtx.globalCompositeOperation = "source-over";
         }

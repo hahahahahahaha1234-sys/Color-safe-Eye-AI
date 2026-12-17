@@ -11,19 +11,19 @@
   <script id="auth-sdk" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
   <script src="supabase-config.js" defer></script>
   <script src="content.js" defer></script>
-  <script src="storage.js?v=compare2" defer></script>
-  <script src="modules/eye-analyzer.js?v=compare2" defer></script>
+  <script src="storage.js?v=frame3" defer></script>
+  <script src="modules/eye-analyzer.js?v=frame3" defer></script>
   <script src="modules/color-balance.js" defer></script>
   <script src="modules/image-review.js" defer></script>
-  <script src="analysis.js?v=compare2" defer></script>
+  <script src="analysis.js?v=frame3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=compare2">
+  <link rel="stylesheet" href="ocean.css?v=frame3">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=compare2" defer></script>
+  <script src="care.js?v=frame3" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
-  <script src="app.js?v=compare2" defer></script>
+  <script src="app.js?v=frame3" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -184,7 +184,7 @@
         <article><b>1</b><h3>登入／建立帳號（選擇性）</h3><p>可登入帳號跨裝置管理紀錄。</p></article>
         <article><b>2</b><h3>選擇白平衡或校色</h3><p>只用手機即可拍攝。有 RGBW 貼紙與參考色值時，可將四色一起拍入。</p></article>
         <article><b>3</b><h3>手機拍攝或上傳</h3><p>平視鏡頭，讓雙眼與臉部清楚入鏡；也可選擇 JPG、PNG 或 WEBP 圖片。</p></article>
-        <article><b>4</b><h3>影像定位與品質檢查</h3><p>依系統實際支援情況檢查眼部定位、影像清晰度與校色狀態。</p></article>
+        <article><b>4</b><h3>影像定位與品質檢查</h3><p>檢查雙眼是否完整入鏡、曝光是否合適，以及左右眼的有效取樣是否充足。</p></article>
         <article><b>5</b><h3>查看影像特徵</h3><p>僅呈現程式確實取得且有效的 ROI 與量測數據。</p></article>
         <article><b>6</b><h3>查看健康提醒</h3><p>閱讀拍攝限制與就醫提醒；本系統不提供疾病判讀。</p></article>
         <article><b>7</b><h3>尋找眼科診所</h3><p>可自行開啟 Google Maps 搜尋附近眼科診所。</p></article>
@@ -261,7 +261,7 @@
         <aside class="panel guidance-panel">
           <h3>拍攝提醒</h3>
           <ul>
-            <li>保持眼睛自然張開，避免刻意拉扯眼皮。</li>
+            <li>平視鏡頭，讓兩側眼角入鏡，不必刻意睜大眼睛。</li>
             <li>避免強烈背光、過曝與明顯反光。</li>
             <li>如需 RGBW 校色，請讓四色完整入鏡。</li>
             <li>左右眼應分別定位與計算，不可共用同一組 ROI。</li>
@@ -288,7 +288,7 @@
       <h3 class="subheading"><span>01</span> 影像品質檢查</h3>
       <div class="four-grid checks">
         <div class="metric-card"><span>雙眼定位</span><strong id="eye-location"></strong><small></small></div>
-        <div class="metric-card"><span>影像清晰度</span><strong id="image-clarity"></strong><small></small></div>
+        <div class="metric-card"><span>雙眼有效像素</span><strong id="image-clarity"></strong><small></small></div>
         <div class="metric-card"><span>RGBW 貼紙校色</span><strong id="sticker-status"></strong><small></small></div>
         <div class="metric-card"><span>拍攝條件</span><strong id="capture-condition"></strong><small></small></div>
       </div>

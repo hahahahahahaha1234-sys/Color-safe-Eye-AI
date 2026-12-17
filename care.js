@@ -220,12 +220,6 @@ window.ColorCare = (() => {
       y: (a.y + b.y) / 2,
       w: Math.abs(a.x - b.x),
     };
-    if (point.w < 0.16) return fail("請靠近手機一點。");
-    if (
-      point.w > 0.7 ||
-      Math.max(Math.abs(point.x - 0.5), Math.abs(point.y - 0.5)) > 0.19
-    )
-      return fail("請把雙眼移到畫面中央。");
     const ctx = sample.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(video, 0, 0, 32, 24);
     const pixels = ctx.getImageData(0, 0, 32, 24).data;
@@ -233,13 +227,6 @@ window.ColorCare = (() => {
     for (let i = 1; i < pixels.length; i += 4) light += pixels[i];
     light /= 32 * 24;
     if (light < 45 || light > 230) return fail("請移到光線均勻的地方。");
-    if (
-      [
-        [159, 145],
-        [386, 374],
-      ].some(([t, b]) => Math.abs(points[t].y - points[b].y) < point.w * 0.025)
-    )
-      return fail("請自然張開雙眼。");
     const steady =
       lastPoint &&
       now - lastTime < 800 &&

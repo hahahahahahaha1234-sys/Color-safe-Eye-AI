@@ -62,7 +62,8 @@ async function test(){
   const a=await analyze(src,"raw"),b=await analyze(src,"balanced",{balance});
   assert(a.located && a.visual.roi && a.overlay);
   assert(!a.visual.processed && !a.visual.adjusted);
-  assert(a.visual.issues.length>0 && !a.visual.sharp);
+  assert(a.quality.startsWith("通過"));
+  assert(a.visual.pixels.adequate && a.visual.exposed);
   assert.equal(a.imageData,b.imageData);
   assert.deepEqual(a.measurements,b.measurements);
   assert.deepEqual(a.screening,b.screening);
@@ -76,6 +77,31 @@ async function test(){
   const colors=new Set();
   for(let i=0;i<d.length;i+=4)if(d[i+3]>120)colors.add(d[i]>220?"center":d[i+2]>220?"ring":"sclera");
   assert.equal(colors.size,3);
+  // Both vertical openings are below the previous 10% cutoff.
+  for(const side of ["left","right"]){
+    analyzer.scleraContours[side].forEach(id=>{lm[id].y=.5+(lm[id].y-.5)*.22;});
+  }
+  const narrow=await analyze(src,"narrow");
+  assert(narrow.quality.startsWith("通過"),JSON.stringify(narrow.visual.issues));
+  const tiny=createCanvas(120,68);
+  tiny.getContext("2d").drawImage(c,0,0,120,68);
+  const low=await analyze(tiny.toDataURL(),"low resolution");
+  assert(!low.visual.pixels.adequate && !low.quality.startsWith("通過"));
+  const savedX=lm[263].x;
+  lm[263].x=1.01;
+  const partial=await analyze(src,"out of frame");
+  assert(!partial.located && !partial.imageData);
+  lm[263].x=savedX;
+  ctx.fillStyle="black";
+  ctx.fillRect(320,0,320,360);
+  const one=await analyze(c.toDataURL(),"one eye insufficient");
+  assert(one.measurements.leftEye.reliable && !one.measurements.rightEye.reliable);
+  assert(!one.visual.pixels.adequate && one.measurements.scleraYellow===null);
+  ctx.fillStyle="white";
+  ctx.fillRect(0,0,640,360);
+  const bright=await analyze(c.toDataURL(),"exposure");
+  assert(!bright.visual.exposed && !bright.quality.startsWith("通過"));
+  console.log("Narrow opening, incomplete framing, one-sided sampling and exposure checks passed.");
   console.log("Canvas checks passed: white balance, RGBW, manual fallback, ROI, identical crop dimensions, original measurements.");
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
