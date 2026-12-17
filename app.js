@@ -12,7 +12,15 @@
   let trackingBusy = false, lastTracking = 0, trackingGeneration = 0;
   let previewGeneration = 0;
 
-  function setStatus(message) { $("analysis-status").textContent = message; }
+  function setStatus(message, step = 2, tone = "") {
+    const status = $("analysis-status");
+    status.textContent = message;
+    status.dataset.tone = tone;
+    document.querySelectorAll("#analysis .progress li").forEach((item,i) => {
+      if (i+1 === step) item.setAttribute("aria-current","step");
+      else item.removeAttribute("aria-current");
+    });
+  }
   function showPreview(src) {
     $("image-preview").src = src;
     $("image-preview").hidden = false;
@@ -156,15 +164,16 @@
     showPreview(currentImageData);
     await stopCamera();
     care.prompt("已拍好，請按檢查並儲存照片。");
-    setStatus("照片已擷取，請確認後儲存。");
+    setStatus("照片已擷取，請確認後儲存。",3,"ok");
     await markPreview(currentImageData);
   }
   async function handleUpload(file) {
     if (!checkTriage()) { $("image-upload").value = ""; return; }
     if (!file) return;
-    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { setStatus("檔案格式不支援，請選擇 JPG、PNG 或 WEBP。"); return; }
-    if (file.size > 8 * 1024 * 1024) { setStatus("圖片超過 8 MB，請縮小後再上傳。"); return; }
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { setStatus("檔案格式不支援，請選擇 JPG、PNG 或 WEBP。",2,"error"); return; }
+    if (file.size > 8 * 1024 * 1024) { setStatus("圖片超過 8 MB，請縮小後再上傳。",2,"error"); return; }
     try {
+      setStatus("正在讀取照片…");
       const ticket=++previewGeneration;
       const data = await ColorSafeAnalysis.fileToDataURL(file);
       if(ticket!==previewGeneration)return;
@@ -174,9 +183,9 @@
       captureDevice = "上傳照片（原裝置未知）";
       await stopCamera();
       showPreview(currentImageData);
-      setStatus("圖片已載入。請確認影像品質，再儲存紀錄。");
+      setStatus("照片已載入，尚未儲存。請按「檢查並儲存照片」。",3,"ok");
       await markPreview(currentImageData);
-    } catch (e) { setStatus("讀取圖片失敗，請重新選擇。"); }
+    } catch (e) { setStatus("讀取圖片失敗，請重新選擇。",2,"error"); }
   }
 
   async function markPreview(src){
@@ -186,28 +195,64 @@
       if(generation===previewGeneration&&src===currentImageData)$("image-preview").src=marked;
     }catch(e){console.warn("Preview landmarks unavailable",e);}
   }
-  function updateReport(record) {
-    const m=record.measurements||{};
-    const fmt=v=>Number.isFinite(v)?v.toFixed(2):"無有效數值";
-    $("report-time").textContent=new Date(record.createdAt).toLocaleString("zh-TW");
-    $("quality-status").textContent=record.quality;
-    $("calibration-status").textContent=record.calibration;
-    $("eye-location").textContent=record.located?"雙眼定位完成":"定位失敗";
-    $("image-clarity").textContent=record.quality;
-    $("sticker-status").textContent=record.calibration;
-    $("capture-condition").textContent=record.captureConditions;
-    $("sclera-yellow").textContent=fmt(m.scleraYellow);
-    $("sclera-red").textContent=fmt(m.scleraRed);
-    $("pupil-brightness").textContent=fmt(m.pupilBrightness);
-    $("iris-color").textContent=fmt(m.periIrisColor);
-    $("side-comparison").textContent=["leftEye","rightEye"].map((k,i)=>(i?"影像右側":"影像左側")+"：a* "+fmt(m[k]?.reliable?m[k].aStar:null)+"；b* "+fmt(m[k]?.reliable?m[k].bStar:null)).join("｜");
-    let panel=$("local-screening");
-    if(!panel){panel=document.createElement("div");panel.id="local-screening";panel.className="panel";$("report").append(panel);}
-    panel.replaceChildren();
-
-    if(record.imageData||record.imageUrl){const img=document.createElement("img");img.src=record.imageData||record.imageUrl;img.alt="本次眼部分析區域";img.style.maxWidth="100%";panel.append(img);}
-
-    const note=document.createElement("p");note.textContent="實驗性影像特徵，非醫療診斷。若有眼痛、突然視力下降或眼部外傷，請儘速就醫；眼白明顯發黃亦應就醫評估。";panel.append(note);
+  function updateReport(record, records) {
+    const m = record.measurements || {};
+    const fmt = v => Number.isFinite(v) ? v.toFixed(2) : "無有效數值";
+    const quality = record.quality || "未記錄";
+    const calibration = record.calibration || "未記錄";
+    $("report-ref").textContent = [record.member,record.id && "紀錄編號 "+record.id,
+      record.algorithmVersion].filter(Boolean).join("  ·  ");
+    $("report-time").textContent = new Date(record.createdAt).toLocaleString("zh-TW");
+    $("quality-status").textContent = quality;
+    $("calibration-status").textContent = calibration;
+    function check(id, label, tone, description) {
+      const badge = $(id);
+      badge.textContent = label;
+      badge.dataset.tone = tone;
+      badge.nextElementSibling.textContent = description;
+    }
+    check("eye-location",record.located ? "完成" : record.located===false ? "定位失敗" : "未記錄",
+      record.located ? "ok" : record.located===false ? "error" : "", "左右眼分區定位");
+    const passed = quality.startsWith("通過");
+    check("image-clarity",passed ? "通過" : quality.startsWith("品質不足") ? "品質不足" : quality,
+      passed ? "ok" : quality==="未記錄" ? "" : "error","依整體影像品質檢查結果");
+    check("sticker-status",calibration.startsWith("未校色") ? "未校色" : calibration,
+      calibration.startsWith("未校色") ? "warn" : "","系統未自動辨識貼紙");
+    const conditions = record.captureConditions;
+    check("capture-condition",conditions && conditions!=="未取得" ? "已記錄" : "未取得",
+      "",conditions || "無拍攝條件資料");
+    for (const [id,value] of [["sclera-yellow",m.scleraYellow],["sclera-red",m.scleraRed],
+      ["pupil-brightness",m.pupilBrightness],["iris-color",m.periIrisColor]]) {
+      $(id).textContent = fmt(value);
+      $(id).classList.toggle("missing",!Number.isFinite(value));
+    }
+    const tbody = $("side-comparison").tBodies[0];
+    tbody.replaceChildren();
+    for (const [key,label] of [["aStar","紅色 a*"],["bStar","黃色 b*"]]) {
+      const row = tbody.insertRow();
+      const th = document.createElement("th");
+      th.scope="row";
+      th.textContent=label;
+      row.append(th);
+      for(const eye of [m.leftEye,m.rightEye]) {
+        const cell = row.insertCell();
+        cell.textContent = fmt(eye?.reliable ? eye[key] : null);
+        if(cell.textContent==="無有效數值") cell.className="missing";
+      }
+    }
+    const panel = document.createElement("div");
+    panel.id = "local-screening";
+    if(record.imageData || record.imageUrl) {
+      const img = document.createElement("img");
+      care.setPhoto(img,record);
+      panel.append(img);
+    }
+    $("report-photo").replaceChildren(panel);
+    const host = $("report-trend");
+    host.replaceChildren();
+    care.trend(host,records.filter(r=>r.member===record.member && r.createdAt<=record.createdAt)
+      .sort((a,b)=>b.createdAt-a.createdAt));
+    navigate("report");
   }
 
   async function saveAnalysis() {
@@ -216,12 +261,17 @@
     const generation=previewGeneration;
     const image=currentImageData, owner=currentUser?.id, member=care.member(), diary=care.diary();
     try {
-      setStatus("正在本機分析眼部影像，請稍候。");
+      setStatus("正在本機檢查影像品質，請稍候。",3);
       const record=await ColorSafeAnalysis.createRecord(image,currentSource);
       if(!checkTriage()||generation!==previewGeneration||image!==currentImageData)return;
       if(owner!==currentUser?.id || member!==care.member())return;
-      if(!record.imageData){setStatus("沒有找到雙眼，請重新拍攝。");return;}
-      if(!record.quality.startsWith("通過") && !confirm("照片品質不足，建議重拍。仍要保留這張照片嗎？"))return;
+      if(!record.imageData){setStatus("沒有找到雙眼，請重新拍攝。",2,"error");return;}
+      if(!record.quality.startsWith("通過")) {
+        const tip="照片品質不足。若影像模糊、過亮或過暗，請移到光線均勻處，穩住手機並對焦後重拍。";
+        setStatus(tip,2,"error");
+        if(!confirm(tip+"仍要保留這張照片嗎？"))return;
+      }
+      setStatus(owner ? "正在上傳並儲存至私人雲端…" : "正在儲存訪客紀錄…",4);
       Object.assign(record,{member,diary,device:captureDevice});
       if(owner) await ColorSafeStorage.addRecord(record,owner);
       else await care.saveGuest(record);
@@ -231,7 +281,7 @@
       resetTriage();
       navigate("saved");
       renderHistory();
-    } catch(e){setStatus("未儲存，請重試："+(e.message||"請重新拍攝"));}
+    } catch(e){setStatus("未儲存，請重試："+(e.message||"請重新拍攝"),3,"error");}
     finally{button.disabled=!currentImageData||!checkTriage();}
   }
 
@@ -251,7 +301,18 @@
       summary.textContent = (owner ? "雲端帳號 "+currentUser.email : "本機訪客")+
         " · 共 "+all.length+" 筆，「"+care.member()+"」有 "+records.length+" 筆。";
       if (!records.length) {
-        host.textContent = all.length ? "其他成員有紀錄，請切換上方成員。" :
+        const empty=document.createElement("div");
+        empty.className="empty-state";
+        const heading=document.createElement("h3");
+        heading.textContent="這位成員還沒有影像紀錄";
+        const action=document.createElement("a");
+        action.className="btn btn-primary";
+        action.href="#family";
+        action.textContent="選擇成員並開始拍攝";
+        const hint=document.createElement("p");
+        empty.append(heading,hint,action);
+        host.append(empty);
+        hint.textContent = all.length ? "其他成員有紀錄，請切換上方成員。" :
           owner ? "請確認原裝置使用相同登入信箱。訪客照片只在原瀏覽器保存。" : "請登入拍照時使用的帳號查看雲端紀錄。";
         return;
       }
@@ -273,7 +334,10 @@
             renderHistory();
           }
         });
-        const detail=document.createElement("button");detail.className="btn btn-light";detail.textContent="展開詳細量測";detail.onclick=()=>{updateReport(record);location.hash="#report";};
+        const detail=document.createElement("button");detail.className="btn btn-primary";
+        detail.textContent="查看分析報告";
+        detail.onclick=()=>updateReport(record,records);
+        card.onclick=e=>{if(!e.target.closest("button")) detail.click();};
         card.append(img,title,p,detail,del); host.append(card);
       });
     } catch (e) {
@@ -627,7 +691,12 @@
     function activatePage(key, updateHash = true) {
       if (!Object.hasOwn(pages,key)) key = "choice";
       if(key==="report" && !$("local-screening")) key="history";
-      if(key!=="report")$("local-screening")?.remove();
+      if(key!=="report" && $("local-screening")) {
+        $("local-screening").remove();
+        $("report-trend").replaceChildren();
+        $("report").querySelectorAll("#report-ref,.report-meta strong,.metric-card strong,.checks small,tbody")
+          .forEach(el=>el.replaceChildren());
+      }
       if(key!=="analysis" && !$("page-analysis").hidden){resetTriage();care.clearDiary();}
       care.page(key);
       document.querySelectorAll(".tab-page").forEach(panel => {
@@ -687,7 +756,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     setupConsent(); setupTriage();
-    care.init({go:key=>navigate(key),logout,takePhoto,reset:resetTriage,renderHistory});
+    care.init({updateReport,go:key=>navigate(key),logout,takePhoto,reset:resetTriage,renderHistory});
     setupNavigation(); setupPrivacyDialog(); setupFeedback();
     $("start-camera").addEventListener("click", startCamera);
     $("take-photo").addEventListener("click", takePhoto);

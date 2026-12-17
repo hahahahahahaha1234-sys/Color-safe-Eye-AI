@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f3f9fc">
+  <meta name="theme-color" content="#f7f6f2">
   <meta name="description" content="ColorSafe EYE-AI 眼部影像特徵量化與個人影像紀錄">
   <title>ColorSafe EYE-AI｜眼部影像紀錄</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+TC:wght@400;500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
   <script id="auth-sdk" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
   <script src="supabase-config.js" defer></script>
@@ -15,12 +16,12 @@
   <script src="analysis.js?v=20261217a" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=20261216h">
+  <link rel="stylesheet" href="ocean.css?v=clinic1">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=20261217e" defer></script>
+  <script src="care.js?v=clinic1" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
-  <script src="app.js?v=20261217b" defer></script>
+  <script src="app.js?v=clinic1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -63,7 +64,7 @@
       <img class="site-logo" src="colorsafe-logo.webp" alt="">
       <span><strong>ColorSafe EYE-AI</strong><small>眼部影像特徵量化與紀錄</small></span>
     </a>
-    <button id="menu-toggle" class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false">☰</button>
+    <button id="menu-toggle" class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
     <nav id="main-nav" class="main-nav" aria-label="主要分頁導覽">
       <a href="#page-home" class="nav-link active" data-page="home">首頁</a>
       <a href="#page-guide" class="nav-link" data-page="guide">使用說明</a>
@@ -81,20 +82,22 @@
   <main id="main">
     <div id="toolbar" class="care">
       <button data-go="choice">切換版本</button><button id="back-home">我的首頁</button>
+      <button id="easy" aria-pressed="false">簡易模式</button>
       <button id="smaller" aria-label="縮小字體">A−</button><button id="larger" aria-label="放大字體">A＋</button>
     </div>
     <section id="choice" class="care">
       <div class="welcome">
         <img class="intro-logo" src="colorsafe-logo.webp" alt="ColorSafe EYE-AI">
-        <h1>今天想做什麼？</h1><p>記下眼睛的變化，讓看診時更容易說清楚。</p>
+        <h1>讓每一次眼部影像，<br><span>都成為值得追蹤的健康紀錄。</span></h1><p>用手機拍攝或上傳照片，記錄眼部色彩與亮度，回顧不同日期的變化。</p>
       </div>
       <div class="pair">
-        <button class="entry" id="personal">個人與家庭版<span>幫自己或家人拍照、寫日記</span><b>開始記錄　→</b></button>
-        <button class="entry" id="professional">醫療專業版<span>登入後取得醫師邀請碼、查看授權紀錄</span><b>進入醫療端　→</b></button>
+        <button class="entry" id="personal"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>個人與家庭版<span>幫自己或家人拍照、寫日記</span><b>開始記錄　→</b></button>
+        <button class="entry" id="professional"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M5 21V3h14v18M12 6v6M9 9h6M10 21v-5h4v5"/></svg>醫療專業版<span>登入後取得醫師邀請碼、查看授權紀錄</span><b>進入醫療端　→</b></button>
       </div>
       <p class="welcome">僅供紀錄與研究，無法診斷或排除疾病。</p>
     </section>
     <section id="family" class="care">
+      <ol class="progress" aria-label="影像紀錄進度"><li aria-current="step">選擇成員</li><li>拍攝</li><li>品質檢查</li><li>儲存</li></ol>
       <h1>眼睛日記</h1>
       <div class="box">
         <label>這次幫誰記錄？ <select id="member"><option>我自己</option></select></label>
@@ -113,7 +116,8 @@
       <p>若有眼部不適，請尋求眼科評估。症狀突然或嚴重時請儘速就醫。</p>
     </section>
     <section class="care" id="saved">
-      <h1>已儲存這次的紀錄</h1><p id="save-result"></p>
+      <ol class="progress" aria-label="影像紀錄進度"><li>選擇成員</li><li>拍攝</li><li>品質檢查</li><li aria-current="step">儲存</li></ol>
+      <h1>已儲存這次的紀錄</h1><p role="status" id="save-result"></p>
       <button id="see-last">看看照片</button> <button class="primary" data-go="family">完成</button>
     </section>
     <section class="care" id="review">
@@ -133,8 +137,8 @@
     <section id="home" class="page-section hero-section">
       <div class="hero-copy">
         <p class="eyebrow">SMARTPHONE-BASED OCULAR IMAGE RECORD</p>
-        <h1>讓眼部影像紀錄<br><span>更簡單、更有依據</span></h1>
-        <p class="lead">透過手機、微型 RGBW 校色貼紙與瀏覽器影像處理，建立可回顧的眼部影像紀錄。</p>
+        <h1>讓每一次眼部影像，<br><span>都成為值得追蹤的健康紀錄。</span></h1>
+        <p class="lead">ColorSafe EYE-AI 在瀏覽器中定位雙眼、檢查影像品質，並記錄眼白色彩與瞳孔區域亮度，方便日後比較。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#analysis">開始影像紀錄</a>
           <a class="btn btn-outline" href="#account">登入／Google 帳號</a>
@@ -143,12 +147,9 @@
         <p class="notice-line">本系統不是醫療診斷、疾病篩檢或風險評估工具。</p>
       </div>
       <div class="hero-visual" aria-label="RGBW 校色概念示意">
-        <div class="eye-illustration">
-          <div class="eye-outline"><div class="iris"><span></span></div></div>
-          <div class="scan-corner c1"></div><div class="scan-corner c2"></div>
-          <div class="scan-corner c3"></div><div class="scan-corner c4"></div>
-        </div>
-        <div class="color-chip"><i></i><i></i><i></i><i></i></div>
+        <img class="hero-mark" src="colorsafe-logo.webp" alt="ColorSafe 眼部影像與四色參考標誌">
+
+        
         <p>RGBW 參考色塊｜影像校色概念</p>
       </div>
     </section>
@@ -189,6 +190,7 @@
     </section>
 
     <section id="analysis" class="page-section">
+      <ol class="progress" aria-label="影像紀錄進度"><li>選擇成員</li><li aria-current="step">拍攝</li><li>品質檢查</li><li>儲存</li></ol>
       <div class="section-heading"><p class="eyebrow">IMAGE CAPTURE</p><h2>眼部影像紀錄</h2><p>請在光線均勻、影像清晰的環境下拍攝。若使用校色貼紙，請確認色塊完整入鏡。</p></div>
       <div class="analysis-layout">
         <div class="panel">
@@ -240,32 +242,48 @@
     </section>
 
     <section id="report" class="page-section soft-section">
-      <div class="section-heading"><p class="eyebrow">OCULAR IMAGE ANALYSIS REPORT</p><h2>眼部影像分析報告</h2><p>分析結果以影像特徵量化與資料有效性為核心，不轉換成疾病診斷或風險分級。</p></div>
-      <div class="report-meta panel">
-        <div><span>紀錄時間</span><strong id="report-time">尚無紀錄</strong></div>
-        <div><span>影像品質</span><strong id="quality-status">尚未檢查</strong></div>
-        <div><span>校色狀態</span><strong id="calibration-status">尚未確認</strong></div>
+      <a class="text-link" href="#history">← 返回歷史紀錄</a>
+      <header class="report-head">
+        <p class="eyebrow">OCULAR IMAGE ANALYSIS REPORT</p>
+        <h2>眼部影像分析報告</h2>
+        <p id="report-ref"></p>
+        <div class="report-meta">
+          <div><span>紀錄時間</span><strong id="report-time"></strong></div>
+          <div><span>影像品質</span><strong id="quality-status"></strong></div>
+          <div><span>校色狀態</span><strong id="calibration-status"></strong></div>
+        </div>
+      </header>
+      <h3 class="subheading"><span>01</span> 影像品質檢查</h3>
+      <div class="four-grid checks">
+        <div class="metric-card"><span>雙眼定位</span><strong id="eye-location"></strong><small></small></div>
+        <div class="metric-card"><span>影像清晰度</span><strong id="image-clarity"></strong><small></small></div>
+        <div class="metric-card"><span>RGBW 貼紙辨識</span><strong id="sticker-status"></strong><small></small></div>
+        <div class="metric-card"><span>拍攝條件</span><strong id="capture-condition"></strong><small></small></div>
       </div>
-      <h3 class="subheading">01｜影像品質檢查</h3>
-      <div class="four-grid">
-        <div class="metric-card"><span>雙眼定位</span><strong id="eye-location">尚未取得</strong><small>左右眼應獨立定位</small></div>
-        <div class="metric-card"><span>影像清晰度</span><strong id="image-clarity">尚未取得</strong><small>需有實際品質檢查結果</small></div>
-        <div class="metric-card"><span>RGBW 貼紙辨識</span><strong id="sticker-status">尚未確認</strong><small>未辨識時不可視為已校色</small></div>
-        <div class="metric-card"><span>拍攝條件</span><strong id="capture-condition">尚未取得</strong><small>光線、曝光及反光</small></div>
+      <h3 class="subheading"><span>02</span> 眼部影像特徵分析</h3>
+      <div class="four-grid readings">
+        <div class="metric-card"><span>鞏膜黃色特徵</span><strong id="sclera-yellow"></strong><small>鞏膜 ROI<br>CIELAB b*</small></div>
+        <div class="metric-card"><span>鞏膜紅色特徵</span><strong id="sclera-red"></strong><small>鞏膜 ROI<br>CIELAB a*</small></div>
+        <div class="metric-card"><span>瞳孔區域亮度</span><strong id="pupil-brightness"></strong><small>瞳孔中心 ROI<br>CIELAB L*</small></div>
+        <div class="metric-card"><span>虹膜周邊色彩特徵</span><strong id="iris-color"></strong><small>虹膜外圈與內圈 ROI<br>亮度差 ΔL*</small></div>
       </div>
-      <h3 class="subheading">02｜眼部影像特徵分析</h3>
-      <div class="four-grid">
-        <div class="metric-card"><span>鞏膜黃色特徵</span><strong id="sclera-yellow">尚未取得有效量測值</strong><small>鞏膜 ROI｜CIELAB b*</small></div>
-        <div class="metric-card"><span>鞏膜紅色特徵</span><strong id="sclera-red">尚未取得有效量測值</strong><small>鞏膜 ROI｜CIELAB a*／紅色像素比例</small></div>
-        <div class="metric-card"><span>瞳孔區域亮度</span><strong id="pupil-brightness">尚未取得有效量測值</strong><small>瞳孔 ROI｜平均亮度／L*</small></div>
-        <div class="metric-card"><span>虹膜周邊色彩特徵</span><strong id="iris-color">尚未取得有效量測值</strong><small>虹膜 ROI｜RGB／CIELAB 分布</small></div>
+      <div id="report-photo"></div>
+      <h3 class="subheading"><span>03</span> 左右眼數據比較</h3>
+      <div class="panel">
+        <table id="side-comparison">
+          <thead><tr><th>鞏膜 ROI</th><th>影像左側</th><th>影像右側</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <small>依影像方向標示，自拍鏡像可能與本人左右眼相反。</small>
       </div>
-      <h3 class="subheading">03｜左右眼數據比較</h3>
-      <div class="panel"><p id="side-comparison">尚未取得左右眼有效 ROI 數據。取得資料後，應分別顯示左右眼的實際量測值、ROI、色彩空間及單位／量綱。</p></div>
-      <h3 class="subheading">04｜歷史影像比較</h3>
-      <div class="panel"><p>歷史比較應同時標示拍攝日期、裝置、拍攝條件、校色狀態及演算法版本。只有拍攝與校色條件相容時，才適合進行數值趨勢比較。</p><a href="#history" class="text-link">前往歷史紀錄 →</a></div>
-      <h3 class="subheading">05｜健康提醒與限制</h3>
-      <div class="notice-card"><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
+      <h3 class="subheading"><span>04</span> 歷史影像比較</h3>
+      <div class="panel">
+        <div id="report-trend"></div>
+        <p>請先核對裝置、光線、校色及演算法版本。拍攝條件不同時，不宜直接比較數值。</p>
+        <a href="#history" class="text-link">前往歷史紀錄 →</a>
+      </div>
+      <h3 class="subheading"><span>05</span> 健康提醒與報告說明</h3>
+      <div class="notice-card"><strong>影像分析無法取代眼科診察</strong><p>若有眼痛、突然視力下降或眼部外傷，請儘速就醫。眼白明顯發黃亦應就醫評估。</p><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
     <div class="panel"><a class="btn btn-primary" href="#feedback">填寫使用體驗回饋</a></div>
     </section>
 

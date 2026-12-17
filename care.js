@@ -416,13 +416,23 @@ window.ColorCare = (() => {
       label.append(box, name);
       $("symptoms").append(label);
     }
-    let size = Number(prefs.getItem("care-size")) || 22;
+    let size = Number(prefs.getItem("care-size")) || 18;
     function resize(delta) {
-      size = Math.max(20, Math.min(32, size + delta));
-      document.documentElement.style.setProperty("--care-size", size + "px");
+      size = Math.max(16, Math.min(32, size + delta));
+      const effective=size+(document.body.classList.contains("easy") ? 4 : 0);
+      document.documentElement.style.setProperty("--care-size", effective + "px");
+      document.documentElement.style.fontSize = (effective-2)+"px";
       prefs.setItem("care-size", size);
     }
-    resize(0);
+    function easyMode(on) {
+      document.body.classList.toggle("easy",on);
+      $("easy").setAttribute("aria-pressed",String(on));
+      $("easy").textContent=on ? "回到標準模式" : "簡易模式";
+      prefs.setItem("easy",on ? "1" : "0");
+      resize(0);
+    }
+    $("easy").onclick=()=>easyMode(!document.body.classList.contains("easy"));
+    easyMode(prefs.getItem("easy")==="1");
     $("smaller").onclick = () => resize(-2);
     $("larger").onclick = () => resize(2);
     $("print").onclick = () => window.print();
@@ -959,10 +969,10 @@ window.ColorCare = (() => {
     }
     return card;
   }
-  function trend(host) {
-    const records = visible.filter(validColor).reverse();
+  function trend(host, samples=visible) {
+    const records = samples.filter(validColor).reverse();
     host.append(node("h2","個人影像趨勢"),
-      node("p","有效量測 "+records.length+" / "+visible.length+
+      node("p","有效量測 "+records.length+" / "+samples.length+
         " 筆。僅採用品質通過且眼白 a*、b* 齊全的紀錄。亮度與曝光為影像指標，無法代表環境照度。"));
     if (records.length < 2) {
       host.append(node("p","至少需要兩筆有效量測才能畫出趨勢。"));
@@ -1001,9 +1011,16 @@ window.ColorCare = (() => {
     ]);
     const min = Math.min(...values),
       range = Math.max(1, Math.max(...values) - min);
+    graph.setAttribute("role","img");
+    for (const y of [10,75,140]) {
+      const grid = document.createElementNS(graph.namespaceURI,"path");
+      grid.setAttribute("d","M8 "+y+"h584");
+      grid.setAttribute("stroke","#c9d9d4");
+      graph.append(grid);
+    }
     for (const [key, color] of [
-      ["scleraRed", "#a62b51"],
-      ["scleraYellow", "#866300"],
+      ["scleraRed", "#356965"],
+      ["scleraYellow", "#947046"],
     ]) {
       const line = document.createElementNS(graph.namespaceURI, "polyline");
       line.setAttribute("stroke", color);
@@ -1022,6 +1039,17 @@ window.ColorCare = (() => {
           .join(" "),
       );
       graph.append(line);
+      for(const [i,point] of Array.from(line.points).entries()) {
+        const circle=document.createElementNS(graph.namespaceURI,"circle");
+        circle.setAttribute("cx",point.x);
+        circle.setAttribute("cy",point.y);
+        circle.setAttribute("r",records.length>40 ? 2 : 5);
+        circle.setAttribute("fill",color);
+        const title=document.createElementNS(graph.namespaceURI,"title");
+        title.textContent=date(records[i].createdAt)+" · "+fmt(records[i].measurements[key]);
+        circle.append(title);
+        graph.append(circle);
+      }
     }
     host.append(
       node("p",date(records[0].createdAt)+" 至 "+date(records.at(-1).createdAt)),
@@ -1034,6 +1062,15 @@ window.ColorCare = (() => {
       ),
       graph,
     );
+    const data=node("details",null,"trend-data");
+    data.append(node("summary","按日期查看數值與拍攝條件"));
+    for(const r of records.slice().reverse()) {
+      const entry=node("details");
+      entry.append(node("summary",date(r.createdAt)+" · a* "+fmt(r.measurements.scleraRed)+
+        " ／ b* "+fmt(r.measurements.scleraYellow)),node("p",conditions(r),"small-data"));
+      data.append(entry);
+    }
+    host.append(data);
   }
   function filter() {
     $("dates").hidden = $("period").value !== "-1";
@@ -1050,7 +1087,13 @@ window.ColorCare = (() => {
             " 筆 · 依建立時間排列。光線與裝置會影響顏色，請勿據此判斷疾病。"
         : "此範圍沒有紀錄，請檢查日期或先拍照。",
     );
-    if (!visible.length) return;
+    if (!visible.length) {
+      const empty=node("div",null,"empty-state");
+      empty.append(node("h2","目前沒有可比較的照片"),node("p","可調整日期範圍，或確認選擇的成員。"));
+      if(mode==="personal") empty.append(button("回到眼睛日記",()=>api.go("family")));
+      host.append(empty);
+      return;
+    }
     trend(host);
     if (visible.length > 1) {
       const choices = visible.map((r, i) => [i, date(r.createdAt)]);
@@ -1077,6 +1120,7 @@ window.ColorCare = (() => {
     for (const r of visible) {
       const card = photo(r, true);
       card.querySelector("figure").classList.add("thumb");
+      if(mode==="personal") card.append(button("查看分析報告",()=>api.updateReport(r,visible)));
       list.append(card);
     }
   }
@@ -1112,6 +1156,7 @@ window.ColorCare = (() => {
     account,
     members,
     setPhoto,
+    trend,
     member,
     diary,
     summary,
