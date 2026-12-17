@@ -282,3 +282,15 @@ input::file-selector-button {background:var(--sea);border:0;color:var(--ink);cur
   .tab-page {animation:none}
   .btn,.care button,.simple .btn {transition:none}
 }
+#family .pair button {display:flex;align-items:center;justify-content:center;gap:.6em;min-height:72px;font-size:1.125rem}
+#family .line-icon {flex:none}
+#compare-photos {margin-bottom:1em}
+#report .report-meta strong {color:var(--ink)}
+#report .readings strong:not(.missing) {margin: .35em 0;line-height:1.2}
+#report .readings small {margin-top:auto}
+#report .checks strong {line-height:1.5}
+#report .checks small {overflow-wrap:anywhere}
+@media(max-width:600px) {
+  #family .pair button {justify-content:flex-start;padding-inline:1.25em}
+  .site-header .main-nav.open {margin:0}
+}

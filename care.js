@@ -345,7 +345,7 @@ window.ColorCare = (() => {
       prefs.setItem("care-mode", "family");
       api.go("family");
     };
-    $("history-trend").onclick = () => openReview("personal");
+    $("compare-photos").onclick = $("history-trend").onclick = () => openReview("personal");
     $("professional").onclick = () => {
       prefs.setItem("care-mode", "clinic");
       openReview("clinic");
