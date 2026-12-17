@@ -198,8 +198,8 @@
   function updateReport(record, records) {
     const m = record.measurements || {};
     const fmt = v => Number.isFinite(v) ? v.toFixed(2) : "無有效數值";
-    const quality = record.quality || "未記錄";
-    const calibration = record.calibration || "未記錄";
+    const quality = String(record.quality || "未記錄");
+    const calibration = String(record.calibration || "未記錄");
     $("report-ref").textContent = [record.member,record.id && "紀錄編號 "+record.id,
       record.algorithmVersion].filter(Boolean).join("  ·  ");
     $("report-time").textContent = new Date(record.createdAt).toLocaleString("zh-TW");
@@ -250,6 +250,9 @@
     $("report-photo").replaceChildren(panel);
     const host = $("report-trend");
     host.replaceChildren();
+    const scope = document.createElement("p");
+    scope.textContent="以下僅比較目前清單中截至本次紀錄的同一位成員資料。";
+    host.append(scope);
     care.trend(host,records.filter(r=>r.member===record.member && r.createdAt<=record.createdAt)
       .sort((a,b)=>b.createdAt-a.createdAt));
     navigate("report");

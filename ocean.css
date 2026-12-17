@@ -131,7 +131,7 @@ input::file-selector-button {background:var(--sea);border:0;color:var(--ink);cur
 #toolbar button {padding:.5em .8em;border-color:var(--line);font-size:.95rem}
 #toolbar #easy[aria-pressed=true] {background:var(--sea);border-color:var(--teal)}
 .easy :is(.btn,.care button) {min-height:66px}
-.easy .eyebrow,.easy .number,.easy .hero-visual {display:none}
+.easy .eyebrow:not(#report .eyebrow),.easy .number,.easy .hero-visual {display:none}
 .easy .hero-section {display:block;min-height:0}
 .easy .care .pair,.easy .three-grid,.easy .steps-grid,.easy .history-grid {grid-template-columns:1fr}
 .easy #toolbar button {min-height:54px}
@@ -243,4 +243,42 @@ input::file-selector-button {background:var(--sea);border:0;color:var(--ink);cur
 @media print {
   .site-footer,#toolbar {display:none}
   .panel,.metric-card,.report-head {break-inside:avoid;box-shadow:none}
+}
+
+/* Keep the same palette when the family or clinician layout takes precedence. */
+.simple #analysis :is(p,legend,label),.simple #account :is(p,label,input),
+.legal-panel :is(p,li),.check-row {color:var(--ink)}
+.simple #analysis .btn:not(.btn-primary) {color:var(--teal-dark)}
+.simple #analysis #analysis-status[data-tone=error],.simple #account #auth-message.auth-error {color:#903c2e}
+.simple #analysis #analysis-status[data-tone=ok] {color:#285650}
+#report-trend .small-data {white-space:pre-line}
+#report .metric-card strong[data-tone=warn] {color:#78521e}
+#report .metric-card strong[data-tone=error] {color:#903c2e}
+#report .metric-card strong[data-tone=ok] {color:#285650}
+#report .metric-card strong:not(.missing) {word-break:normal}
+#report .checks small {font-size:.875rem}
+#choice .welcome h1,#home h1 {text-wrap:balance}
+#history-member {margin-block:.4em}
+#feedback-form fieldset {min-width:0;border-color:var(--line)!important}
+#feedback-form label {display:inline-flex;align-items:center;min-height:44px}
+.steps-grid h3,.history-item h3 {font-size:1.25rem}
+.steps-grid p {font-size:1rem}
+.site-header .brand {flex:none}
+.site-header .main-nav .nav-link {flex-shrink:0}
+
+#toolbar #smaller {margin-left:0}
+#toolbar #easy {margin-left:auto}
+@media(max-width:600px) {
+  #toolbar [data-go=choice],#toolbar #back-home {flex:auto}
+  #toolbar #easy {margin-left:0}
+  .brand strong {font-size:min(1rem,5.2vw)}
+  .site-header .brand {flex:0 1 auto}
+  #report .metric-card span {font-size:.95rem}
+  #report .checks strong {padding:.3em .5em}
+  .history-grid {width:100%}
+  #feedback-form {padding:12px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .tab-page {animation:none}
+  .btn,.care button,.simple .btn {transition:none}
 }

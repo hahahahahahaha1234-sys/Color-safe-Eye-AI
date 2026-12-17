@@ -1039,7 +1039,8 @@ window.ColorCare = (() => {
           .join(" "),
       );
       graph.append(line);
-      for(const [i,point] of Array.from(line.points).entries()) {
+      for (let i=0; i<line.points.numberOfItems; i++) {
+        const point=line.points.getItem(i);
         const circle=document.createElementNS(graph.namespaceURI,"circle");
         circle.setAttribute("cx",point.x);
         circle.setAttribute("cy",point.y);
