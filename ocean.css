@@ -327,3 +327,13 @@ input::file-selector-button {background:var(--sea);border:0;color:var(--ink);cur
   #photo-label {width:100%}
   #image-tools {padding:.7em}
 }
+
+.reference-panel {margin-top:1.5em}
+#reference-title {font-size:1.25rem;margin-bottom:.6em}
+#reference-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:1rem;margin:1.2em 0}
+#reference-cards article {background:var(--pale);padding:1rem;border-radius:12px;overflow-wrap:anywhere}
+#reference-cards h5 {font-size:1.1rem;margin:0 0 .5em}
+#reference-cards [role=status] {color:var(--teal-dark);font-weight:600;margin:1em 0}
+#reference-cards article>div>div {border-top:1px solid var(--line);padding:.8em 0}
+#reference-cards article>div p {font-size:1rem;margin:0}
+#reference-cards a {display:inline-block;padding:.6em 0;text-decoration:underline}

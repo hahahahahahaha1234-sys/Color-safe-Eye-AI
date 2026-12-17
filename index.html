@@ -15,15 +15,17 @@
   <script src="modules/eye-analyzer.js?v=frame3" defer></script>
   <script src="modules/color-balance.js" defer></script>
   <script src="modules/image-review.js" defer></script>
-  <script src="analysis.js?v=frame3" defer></script>
+  <script src="analysis.js?v=reference1" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=frame3">
+  <link rel="stylesheet" href="ocean.css?v=reference1">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="care.js?v=frame3" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
-  <script src="app.js?v=frame3" defer></script>
+  <script src="reference-config.js" defer></script>
+  <script src="modules/references.js" defer></script>
+  <script src="app.js?v=reference1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -311,6 +313,13 @@
         </table>
         <small>依影像方向標示，自拍鏡像可能與本人左右眼相反。</small>
       </div>
+      <section class="panel reference-panel" aria-labelledby="reference-title">
+        <h4 id="reference-title">外部眼科資料比對</h4>
+        <p>按下比對後，網站會讀取已授權的統計資料，在本機計算差值。此步驟不會送出照片或個人數值。</p>
+        <button class="btn btn-outline" type="button" id="compare-references">讀取外部資料並比對</button>
+        <div id="reference-cards"></div>
+        <small>比較的是原色眼部裁切圖與資料集照片。取景、照明和設備不同都會影響結果。統計範圍不能當作健康標準或疾病機率。</small>
+      </section>
       <h3 class="subheading"><span>04</span> 歷史影像比較</h3>
       <div class="panel">
         <div id="report-trend"></div>
@@ -408,9 +417,9 @@
         <h3>四、資料庫與資料集</h3>
         <p>簡報說明目前以網路公開眼科影像資料集為研究來源。由於研究尚未通過人體研究倫理審查（IRB），不得自行拍攝受試者眼睛影像作為模型訓練資料。未來若完成倫理審查並與醫療機構合作，才可依核准程序蒐集資料。</p>
         <div class="three-grid">
-          <article class="info-card"><h4>Eye Conjunctiva Segmentation</h4><p>規劃用於訓練模型辨識結膜（眼白）區域。</p></article>
-          <article class="info-card"><h4>SBVPI</h4><p>簡報列為眼白、虹膜與瞳孔分割相關資料集。</p></article>
-          <article class="info-card"><h4>EyeHealer</h4><p>簡報列為眼部異常辨識研究資料來源。</p></article>
+          <article class="info-card"><h4>Eye Conjunctiva Segmentation</h4><p>下眼瞼結膜影像，僅供拍攝條件比較，不與眼白顏色混用。</p></article>
+          <article class="info-card"><h4>SBVPI</h4><p>眼白、虹膜與瞳孔研究資料，須向研究單位申請。</p></article>
+          <article class="info-card"><h4>EyeHealer</h4><p>裂隙燈眼前節影像，須經資料存取委員會審核。</p></article>
         </div>
         <div class="flow-line"><span>蒐集公開資料集</span><b>→</b><span>資料檢查</span><b>→</b><span>模型訓練</span><b>→</b><span>瀏覽器整合</span></div>
         <p>資料檢查包含重複影像、患者分組、格式統一與標籤品質確認。資料集名稱、版本、授權及實際欄位應在研究使用前再次核對。</p>

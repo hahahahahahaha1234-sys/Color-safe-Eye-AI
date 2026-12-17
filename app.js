@@ -276,6 +276,11 @@
     host.append(scope);
     care.trend(host,records.filter(r=>r.member===record.member && r.createdAt<=record.createdAt)
       .sort((a,b)=>b.createdAt-a.createdAt));
+    if(window.ColorSafeReferences)ColorSafeReferences.mount(record);
+    else {
+      $("compare-references").disabled=true;
+      $("reference-cards").textContent="比對工具未載入，請重新整理。";
+    }
     navigate("report");
   }
 
@@ -741,6 +746,7 @@
       if(key!=="saved")$("open-saved").onclick=null;
       if(key!=="report" && $("local-screening")) {
         ImageReview.close();
+        window.ColorSafeReferences?.clear();
         $("quality-tips").textContent="";
         $("local-screening").remove();
         $("report-trend").replaceChildren();

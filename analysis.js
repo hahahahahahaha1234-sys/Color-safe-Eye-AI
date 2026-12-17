@@ -118,6 +118,8 @@ async function createRecord(imageData,sourceName,options={}){
  visual.pixels={span,left:s.left.validPixels,right:s.right.validPixels,
    minimum:EyeAnalyzer.minScleraPixels,adequate:wide&&paired};
  visual.exposed=exposed;
+ visual.brightness=n?brightness/n:null;
+ visual.clipped=100*exposure;
  visual.issues=[];
  if(!wide) visual.issues.push("雙眼影像像素不足，請稍微靠近手機，讓兩側眼角都入鏡");
  for(const [side,eye] of [["左",s.left],["右",s.right]]){
