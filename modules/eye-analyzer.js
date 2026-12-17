@@ -1,4 +1,5 @@
 class EyeAnalyzer {
+    static minScleraPixels = 80;
 
     constructor(video, overlayCanvas) {
 
@@ -689,6 +690,8 @@ class EyeAnalyzer {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const maskData = maskCtx.getImageData(0, 0, canvas.width, canvas.height);
 
+        // Record only pixels that actually enter the existing estimator.
+        const roi = this.onROI && ctx.createImageData(canvas.width,canvas.height);
         const samples = [];
         let yellowPixels = 0;
         let redPixels = 0;
@@ -719,12 +722,15 @@ class EyeAnalyzer {
                 if (lab.L < 38) continue;
 
                 samples.push(lab);
+                if (roi) roi.data.set([50,215,186,170],i);
                 if (lab.b > 12 && lab.a > -12 && lab.a < 32) yellowPixels++;
                 if (lab.a > 42) redPixels++;
             }
         }
 
-        if (samples.length < 80) {
+        if (roi && samples.length) this.onROI(roi,box.x*sourceWidth,box.y*sourceHeight,
+            box.width*sourceWidth,box.height*sourceHeight);
+        if (samples.length < EyeAnalyzer.minScleraPixels) {
             return {
                 validPixels: samples.length,
                 reliable: false,
@@ -785,6 +791,7 @@ class EyeAnalyzer {
         ctx.drawImage(source,sx,sy,sw,sh,0,0,180,180);
         const data=ctx.getImageData(0,0,180,180).data;
 
+        const roi = this.onROI && ctx.createImageData(180,180);
         const center=[], inner=[], outer=[];
         for(let y=0;y<180;y++){
             for(let x=0;x<180;x++){
@@ -792,9 +799,9 @@ class EyeAnalyzer {
                 const d=Math.hypot(dx,dy);
                 const i=(y*180+x)*4;
                 const lab=this.rgbToLab(data[i],data[i+1],data[i+2]);
-                if(d<=0.24) center.push(lab.L);
-                else if(d>=0.42 && d<=0.66) inner.push(lab.L);
-                else if(d>=0.72 && d<=0.94) outer.push(lab.L);
+                if(d<=0.24) { center.push(lab.L); if(roi) roi.data.set([255,200,86,195],i); }
+                else if(d>=0.42 && d<=0.66) { inner.push(lab.L); if(roi) roi.data.set([144,180,254,165],i); }
+                else if(d>=0.72 && d<=0.94) { outer.push(lab.L); if(roi) roi.data.set([144,180,254,165],i); }
             }
         }
         const median=values=>{
@@ -802,6 +809,7 @@ class EyeAnalyzer {
             const v=[...values].sort((a,b)=>a-b), m=Math.floor(v.length/2);
             return v.length%2?v[m]:(v[m-1]+v[m])/2;
         };
+        if(roi) this.onROI(roi,sx,sy,sw,sh);
         const c=median(center), i=median(inner), o=median(outer);
         return {
             reliable: c!==null && i!==null && o!==null,
@@ -891,7 +899,7 @@ class EyeAnalyzer {
         };
 
         const scleraSamples = [leftSclera, rightSclera].filter(
-            item => item.reliable && item.validPixels >= 80
+            item => item.reliable && item.validPixels >= EyeAnalyzer.minScleraPixels
         );
 
         let sclera;

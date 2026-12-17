@@ -63,4 +63,36 @@ with sync_playwright() as w:
         expect(page.locator("#sclera-red")).to_have_text("無有效數值")
         expect(page.locator("#report-trend svg")).to_have_count(0)
         check("missing")
+        # Use the project logo as an offline upload fixture. No fake AI results.
+        if page.is_visible("#menu-toggle"):
+            page.click("#menu-toggle")
+        page.click('.nav-link[data-page="analysis"]')
+        for i in range(3):
+            page.check(f'[name="triage-{i}"][value="no"]')
+        page.click('#triage-form button[type="submit"]')
+        page.set_input_files("#image-upload","colorsafe-logo.webp")
+        expect(page.locator("#image-tools")).to_be_visible()
+        page.select_option("#balance-mode","temperature")
+        page.focus("#warmth")
+        page.keyboard.press("ArrowRight")
+        page.click("#manual-crop")
+        picker=page.locator("#pick-image")
+        size=picker.bounding_box()
+        for f in (.1,.9):
+            picker.click(position={"x":size["width"]*f,"y":size["height"]*f})
+        page.click("#analyze-image")
+        page.click("#open-saved")
+        photos=page.locator("#local-screening > .image-pair figure")
+        expect(photos).to_have_count(2)
+        check("comparison")
+        first,second=[photos.nth(i).bounding_box() for i in range(2)]
+        assert (second["y"]>first["y"]) == (width<=700)
+        photos.first.locator("button").click()
+        expect(page.locator("#photo-viewer")).to_be_visible()
+        page.click("#photo-zoom")
+        expect(page.locator("#photo-scroll.large")).to_be_visible()
+        page.click("#photo-close")
+        page.locator("#local-screening details summary").click()
+        expect(page.locator("#local-screening details img")).to_have_count(1)
+        assert not errors,errors
         page.close()

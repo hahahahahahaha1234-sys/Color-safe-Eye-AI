@@ -176,7 +176,7 @@ window.ColorCare = (() => {
       date(r.createdAt) +
       "。" +
       (user ? "已儲存至雲端帳號 "+user.email+"。" : note()) +
-      (r.quality.startsWith("通過") ? "" : " 照片品質不足，建議重拍。") +
+      (r.visual?.manual ? " 手動框選，未量測。" : r.visual?.issues?.length ? " 已保留照片，本次不納入趨勢。"+r.visual.issues.join("。")+"。" : "") +
       " 照片無法排除疾病。";
     speak("照片已儲存。");
   }
