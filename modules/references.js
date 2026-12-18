@@ -38,7 +38,7 @@
          ref.q25>ref.median || ref.median>ref.q75)throw Error("format");
       const value=report[key];
       if(!Number.isFinite(value)||value<min||value>max)continue;
-      rows.push({title,value,unit,median:ref.median,lo:ref.q25,hi:ref.q75,n:ref.n,diff:value-ref.median});
+      rows.push({key,title,value,unit,median:ref.median,lo:ref.q25,hi:ref.q75,n:ref.n,diff:value-ref.median});
     }
     return rows;
   }
@@ -67,12 +67,47 @@
     try{return JSON.parse(body+decoder.decode());}catch{throw Error("format");}
   }
 
+  function plot(block,row,history,node){
+    const [,min,max]=metrics[row.key];
+    const points=history.map(record=>{
+      const value=readings(record)[row.key];
+      return {value,date:new Date(record.createdAt)};
+    }).filter(p=>Number.isFinite(p.value)&&p.value>=min&&p.value<=max&&Number.isFinite(+p.date));
+    if(!points.length)return;
+    const svg=(tag,attrs)=>{
+      const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+      return el;
+    };
+    const graph=svg("svg",{viewBox:"0 0 260 140",role:"img","aria-label":row.title+"，依紀錄順序排列，詳細數值見下方"});
+    const values=points.map(p=>p.value);
+    const low=Math.min(row.lo,...values),high=Math.max(row.hi,...values);
+    const y=v=>high===low?55:94-78*(v-low)/(high-low);
+    const x=i=>points.length===1?130:28+204*i/(points.length-1);
+    const line=(value)=>svg("line",{x1:8,x2:252,y1:y(value),y2:y(value),stroke:"#886633","stroke-dasharray":"6 4","stroke-width":2});
+    graph.append(line(row.median));
+    if(points.length>1)graph.append(svg("polyline",{points:values.map((v,i)=>x(i)+","+y(v)).join(" "),stroke:"#477C78",fill:"none","stroke-width":3}));
+    const details=node("details","");
+    details.append(node("summary","查看各筆數值（"+points.length+" 筆）"));
+    points.forEach(({date,value},i)=>{
+      graph.append(svg("circle",{cx:x(i),cy:y(value),r:4.5,fill:"#293B3A"}));
+      if(!i||i===points.length-1){
+        const label=svg("text",{x:x(i),y:124,"text-anchor":"middle",fill:"#293B3A","font-size":15});
+        label.textContent=(date.getMonth()+1)+"/"+date.getDate();
+        graph.append(label);
+      }
+      details.append(node("p",date.toLocaleString("zh-TW",{hour12:false})+" · "+value.toFixed(2)+row.unit));
+    });
+    block.append(graph,details);
+  }
+
   let dispose=()=>{};
   function clear(){dispose();dispose=()=>{};}
-  function mount(record){
+  function mount(record,history=[record]){
     clear();
     const host=document.getElementById("reference-cards");
     const button=document.getElementById("compare-references");
+    const consent=document.getElementById("reference-consent");
     const values=readings(record),controllers=new Set();
     const links=root.ColorSafeReferenceURLs||{};
     const node=(tag,text)=>{
@@ -116,6 +151,7 @@
             block.append(node("strong",row.title+"　"+f(row.value)),
               node("p","參考中位數 "+f(row.median)+"，差值 "+delta),
               node("small","中間 50% 範圍 "+f(row.lo)+" 至 "+f(row.hi)+"（"+row.n+" 張）"));
+            plot(block,row,history,node);
             output.append(block);
           }
         }catch(e){
@@ -125,15 +161,26 @@
         }finally{clearTimeout(timer);controllers.delete(controller);}
       });
     }
-    button.disabled=!jobs.length;
+    consent.checked=false;
+    consent.disabled=!jobs.length;
+    button.disabled=true;
+    consent.onchange=()=>{
+      if(!consent.checked){mount(record,history);return;}
+      button.disabled=!jobs.length;
+    };
     const run=async()=>{
+      if(button.disabled || !consent.checked || consent.disabled || button.onclick!==run)return;
       button.disabled=true;
       await Promise.allSettled(jobs.map(job=>job()));
       if(button.onclick===run){button.disabled=false;button.textContent="重新比對";}
     };
-    button.textContent="讀取外部資料並比對";
+    button.textContent="開始比對";
     button.onclick=run;
     dispose=()=>{
+      consent.onchange=null;
+      consent.checked=false;
+      consent.disabled=true;
+      button.disabled=true;
       button.onclick=null;
       controllers.forEach(c=>c.abort());
       host.replaceChildren();

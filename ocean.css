@@ -337,3 +337,15 @@ input::file-selector-button {background:var(--sea);border:0;color:var(--ink);cur
 #reference-cards article>div>div {border-top:1px solid var(--line);padding:.8em 0}
 #reference-cards article>div p {font-size:1rem;margin:0}
 #reference-cards a {display:inline-block;padding:.6em 0;text-decoration:underline}
+
+#database {max-width:1080px;margin-inline:auto}
+#database .reference-panel h3 {font-size:1.2rem;margin:.8em 0 .35em}
+#reference-record {width:100%;min-height:48px;font:inherit;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);padding:.5em}
+.reference-accept,.reference-actions {display:flex;align-items:center;gap:.8em;margin-top:1em}
+.reference-accept {cursor:pointer;font-weight:600;padding:1em;background:var(--pale);border-radius:12px}
+.reference-accept input {flex:0 0 24px;width:24px;height:24px;accent-color:#477C78}
+.reference-actions {flex-wrap:wrap}
+#compare-references:disabled {opacity:.55;cursor:not-allowed}
+#reference-cards svg {width:100%;display:block;background:white;border-radius:10px;margin:.6em 0}
+#reference-cards details {margin:.5em 0}
+#reference-cards summary {cursor:pointer;color:var(--teal-dark)}

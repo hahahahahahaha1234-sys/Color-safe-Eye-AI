@@ -276,11 +276,7 @@
     host.append(scope);
     care.trend(host,records.filter(r=>r.member===record.member && r.createdAt<=record.createdAt)
       .sort((a,b)=>b.createdAt-a.createdAt));
-    if(window.ColorSafeReferences)ColorSafeReferences.mount(record);
-    else {
-      $("compare-references").disabled=true;
-      $("reference-cards").textContent="比對工具未載入，請重新整理。";
-    }
+    $("open-database").onclick=()=>navigate("database",true,{record,records});
     navigate("report");
   }
 
@@ -419,7 +415,7 @@
         sessionOriginals.clear();
         if(currentImageData)clearPreview();
         ImageReview.close();
-        if(!$("page-report").hidden)navigate("choice");
+        if(!$("page-report").hidden || !$("page-database").hidden)navigate("choice");
         $("auth-email").value="";
         care.account(user);
       }
@@ -709,7 +705,7 @@
       guide: ["how-it-works"],
       analysis: ["analysis"],
       report: ["report"],
-      history: ["history"],
+      database:["database"], history: ["history"],
       account: ["account"],
       feedback: ["feedback"],
       health: ["health"],
@@ -719,7 +715,7 @@
     const labels = {
       choice:"選擇版本",family:"個人與家庭版",review:"紀錄檢視",saved:"已儲存",
       home: "首頁", guide: "使用說明", analysis: "影像紀錄", report: "分析報告",
-      history: "歷史紀錄", account: "登入／帳號", feedback: "使用體驗回饋", health: "健康資訊", research: "研究專題", about: "關於我們"
+      database:"資料庫比對", history: "歷史紀錄", account: "登入／帳號", feedback: "使用體驗回饋", health: "健康資訊", research: "研究專題", about: "關於我們"
     };
     Object.entries(pages).forEach(([key, ids]) => {
       const panel = document.createElement("div");
@@ -740,13 +736,45 @@
       }
     });
 
-    function activatePage(key, updateHash = true) {
+    let databaseRequest=0;
+    async function openDatabase(ticket,selection) {
+      const picker=$("reference-record"), state=$("reference-state");
+      state.textContent="正在讀取個人紀錄…";
+      if(!window.ColorSafeReferences){state.textContent="比對工具未載入，請重新整理。";return;}
+      const member=care.member(), owner=currentUser?.id;
+      try {
+        const all=selection?.records ?? (owner ? await ColorSafeStorage.getRecords() : await care.guests());
+        if(ticket!==databaseRequest || owner!==currentUser?.id || member!==care.member())return;
+        const list=all.filter(r=>r.member===member && Number.isFinite(r.createdAt)).sort((a,b)=>b.createdAt-a.createdAt);
+        for(const [i,r] of list.entries()){
+          picker.add(new Option(new Date(r.createdAt).toLocaleString("zh-TW",{hour12:false})+" · "+(r.quality||"未評估"),i));
+        }
+        picker.disabled=!list.length;
+        state.textContent="成員「"+member+"」"+(list.length?" · "+list.length+" 筆紀錄":"尚無紀錄，請先拍攝或上傳雙眼照片。");
+        picker.selectedIndex=Math.max(0,list.findIndex(r=>r===selection?.record));
+        picker.onchange=()=>{
+          const i=picker.selectedIndex;
+          ColorSafeReferences.mount(list[i]||{},i<0?[]:list.slice(i,i+7).reverse());
+        };
+        picker.onchange();
+      }catch{
+        if(ticket===databaseRequest)state.textContent="無法讀取紀錄，請重新進入分頁再試。";
+      }
+    }
+    function activatePage(key, updateHash = true, selection) {
+      databaseRequest++;
+      window.ColorSafeReferences?.clear();
+      $("reference-record").onchange=null;
+      $("reference-record").replaceChildren();
+      $("reference-record").disabled=true;
+      $("reference-state").textContent="";
+      if(key==="database")openDatabase(databaseRequest,selection);
       if (!Object.hasOwn(pages,key)) key = "choice";
       if(key==="report" && !$("local-screening")) key="history";
       if(key!=="saved")$("open-saved").onclick=null;
       if(key!=="report" && $("local-screening")) {
         ImageReview.close();
-        window.ColorSafeReferences?.clear();
+        $("open-database").onclick=null;
         $("quality-tips").textContent="";
         $("local-screening").remove();
         $("report-trend").replaceChildren();

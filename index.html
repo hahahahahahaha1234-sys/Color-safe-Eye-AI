@@ -15,17 +15,17 @@
   <script src="modules/eye-analyzer.js?v=frame3" defer></script>
   <script src="modules/color-balance.js" defer></script>
   <script src="modules/image-review.js" defer></script>
-  <script src="analysis.js?v=reference1" defer></script>
+  <script src="analysis.js?v=refTab2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=reference1">
+  <link rel="stylesheet" href="ocean.css?v=refTab2">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="care.js?v=frame3" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
   <script src="reference-config.js" defer></script>
-  <script src="modules/references.js" defer></script>
-  <script src="app.js?v=reference1" defer></script>
+  <script src="modules/references.js?v=refTab2" defer></script>
+  <script src="app.js?v=refTab2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -44,6 +44,7 @@
           <li>相機僅在你按下拍攝功能並授權後啟用；你也可以改用上傳照片。</li>
           <li>登入後，影像與歷史紀錄會儲存在 Supabase 私人雲端空間，並以帳號權限隔離；尚未登入時不能查看雲端紀錄。</li>
           <li>訪客預設僅在本頁暫存，也可選擇在瀏覽器保存。醫師只能讀取你授權的紀錄，已下載的副本無法撤回。帳號資料與雲端紀錄依服務設定保存；請妥善保管登入資訊，並避免在共用裝置保持登入。</li>
+          <li>資料庫比對為選用功能，另行同意並按下開始後才會下載研究統計資料。比對不會將照片或量測值傳給研究資料庫。</li>
           <li>搜尋附近眼科診所時，只有在你主動點選地圖功能後，才會開啟 Google Maps；位置權限由瀏覽器及地圖服務另行處理。</li>
           <li>報告保留未調色的眼部裁切圖。完整原檔可能含臉部及定位資訊，預設只在本頁暫存。另行勾選後才隨紀錄保存。醫師分享限眼部裁切與報告，不含另存的完整原檔。</li>
           <li>請勿上傳可識別他人身分的照片，未經本人同意不得拍攝或保存他人影像。</li>
@@ -76,6 +77,7 @@
       <a href="#page-analysis" class="nav-link" data-page="analysis">影像紀錄</a>
       <a href="#page-review" class="nav-link" data-page="review">紀錄檢視</a>
       <a href="#page-history" class="nav-link" data-page="history">歷史紀錄</a>
+      <a href="#page-database" class="nav-link" data-page="database">資料庫比對</a>
       <a href="#page-account" class="nav-link" data-page="account">登入／帳號</a>
       <a href="#page-feedback" class="nav-link" data-page="feedback">使用體驗回饋</a>
       <a href="#page-health" class="nav-link" data-page="health">健康資訊</a>
@@ -313,13 +315,7 @@
         </table>
         <small>依影像方向標示，自拍鏡像可能與本人左右眼相反。</small>
       </div>
-      <section class="panel reference-panel" aria-labelledby="reference-title">
-        <h4 id="reference-title">外部眼科資料比對</h4>
-        <p>按下比對後，網站會讀取已授權的統計資料，在本機計算差值。此步驟不會送出照片或個人數值。</p>
-        <button class="btn btn-outline" type="button" id="compare-references">讀取外部資料並比對</button>
-        <div id="reference-cards"></div>
-        <small>比較的是原色眼部裁切圖與資料集照片。取景、照明和設備不同都會影響結果。統計範圍不能當作健康標準或疾病機率。</small>
-      </section>
+      <button type="button" class="btn btn-outline" id="open-database">前往資料庫比對（選用）</button>
       <h3 class="subheading"><span>04</span> 歷史影像比較</h3>
       <div class="panel">
         <div id="report-trend"></div>
@@ -330,6 +326,28 @@
       <h3 class="subheading"><span>05</span> 健康提醒與報告說明</h3>
       <div class="notice-card"><strong>影像分析無法取代眼科診察</strong><p>若有眼痛、突然視力下降或眼部外傷，請儘速就醫。眼白明顯發黃亦應就醫評估。</p><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
     <div class="panel"><a class="btn btn-primary" href="#feedback">填寫使用體驗回饋</a></div>
+    </section>
+
+    <section id="database" class="page-section">
+      <div class="section-heading"><p class="eyebrow">REFERENCE COMPARISON</p>
+        <h2>資料庫比對</h2><p>將個人眼部影像數值與研究資料的中位數比較。此功能可自由選用，不影響拍攝與歷史紀錄。</p>
+      </div>
+      <div class="panel reference-panel">
+        <h3>選擇紀錄</h3>
+        <p id="reference-state" role="status"></p>
+        <select aria-label="比對紀錄" id="reference-record" disabled></select>
+        <h3>資料庫比對隱私聲明</h3>
+        <p>按下「開始比對」才會下載已設定的研究統計資料。來源網站可看到 IP 位址等連線資訊。比對在本機完成，不會將照片、帳號或量測值傳給研究資料庫。</p>
+        <p>只使用所選成員截至該筆紀錄的最近 7 筆資料。取消勾選或離開分頁會清除比對結果，不影響原始紀錄。</p>
+        <label class="reference-accept"><input type="checkbox" autocomplete="off" id="reference-consent">我已閱讀並同意本次資料庫比對隱私聲明</label>
+        <div class="reference-actions">
+          <button class="btn btn-primary" type="button" id="compare-references" disabled>開始比對</button>
+          <a class="btn btn-outline" href="#history">返回歷史紀錄</a>
+        </div>
+      </div>
+      <h3 class="subheading">資料來源與比對結果</h3>
+      <p>實線為個人紀錄，虛線為資料庫中位數。僅一筆時顯示單點。照明、設備與取景都會影響結果，統計範圍不代表健康標準或疾病機率。</p>
+      <div id="reference-cards"></div>
     </section>
 
     <section id="account" class="page-section"><div class="section-heading"><h2>登入／帳號</h2><p>登入後可保存私人歷史紀錄，也可不登入直接分析。</p></div>

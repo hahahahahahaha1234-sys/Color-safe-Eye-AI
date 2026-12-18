@@ -1,7 +1,7 @@
 // Offline contract and report lifecycle tests. Fixtures are never served by the site.
 const assert=require("node:assert/strict");
 const {readings,compare,fetchSummary}=require("../modules/references.js");
-const record={located:true,quality:"通過",visual:{brightness:122,clipped:0},
+const record={createdAt:1700000000000,located:true,quality:"通過",visual:{brightness:122,clipped:0},
   measurements:{scleraRed:0,scleraYellow:8,leftEye:{reliable:true},rightEye:{reliable:true}},
   imageData:"PRIVATE_IMAGE",member:"PRIVATE_MEMBER"};
 const profile=(source)=>({schema:"colorsafe-reference/1",source,version:source==="conjunctiva"?"yxwjgcndg2.1":"v1",
@@ -22,9 +22,9 @@ class Element {
   replaceChildren(){this.children.forEach(c=>c.isConnected=false);this.children=[]}
   setAttribute(){}
 }
-const button=new Element(),host=new Element();
-global.document={baseURI:"https://app.example/",getElementById:key=>key==="reference-cards"?host:button,
-  createElement:()=>new Element()};
+const consent=new Element(),button=new Element(),host=new Element();
+global.document={baseURI:"https://app.example/",getElementById:key=>key==="reference-cards"?host:key==="reference-consent"?consent:button,
+  createElementNS:()=>new Element(),createElement:()=>new Element()};
 global.ColorSafeReferenceURLs={sbvpi:"https://ref.example/sbvpi.json",eyehealer:null,conjunctiva:"./references/conjunctiva.json"};
 const calls=[];
 global.fetch=async(url,opts)=>{
@@ -33,8 +33,10 @@ global.fetch=async(url,opts)=>{
   return Response.json(profile("conjunctiva"));
 };
 async function run(){
-  ColorSafeReferences.mount(record);
+  ColorSafeReferences.mount(record,[{...record,createdAt:1699900000000},record]);
+  await button.onclick();
   assert.equal(calls.length,0);
+  consent.checked=true;consent.onchange();
   await button.onclick();
   assert.equal(calls.length,2);
   for(const [url,options] of calls){
@@ -47,6 +49,8 @@ async function run(){
   assert.match(status(1),/未獲授權/);
   assert.match(status(2),/5 張/);
   assert.equal(host.children[2].children[3].children.length,2);
+  const graph=host.children[2].children[3].children[0].children[3];
+  assert.equal(graph.children.length,6); // median, polyline, two points and two date labels
   await assert.rejects(fetchSummary("http://bad.example/file"),/config/);
   global.fetch=async()=>new Response("",{status:404});
   await assert.rejects(fetchSummary("/missing"),/pending/);
