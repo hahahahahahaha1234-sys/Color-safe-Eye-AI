@@ -87,5 +87,64 @@ window.ColorBalance = (() => {
     ctx.putImageData(image,0,0);
     return c;
   }
-  return {white,warmth,rgbw,apply,sample};
+  // Find compact dominant-colour components. Only propose a white point
+  // when the three primary centres imply a plausible square or RGBW strip.
+  function findSticker(ctx) {
+    const {width:w,height:h}=ctx.canvas;
+    const d=ctx.getImageData(0,0,w,h).data;
+    const labels=new Uint8Array(w*h), stack=new Int32Array(w*h);
+    const groups=[[],[],[]];
+    for(let i=0;i<labels.length;i++){
+      const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+      if(r>=55 && r-Math.max(g,b)>=24)labels[i]=1;
+      else if(g>=55 && g-Math.max(r,b)>=24)labels[i]=2;
+      else if(b>=55 && b-Math.max(r,g)>=24)labels[i]=3;
+    }
+    function visit(i,k,n){
+      if(labels[i]===k){labels[i]=0;stack[n++]=i;}
+      return n;
+    }
+    for(let i=0;i<labels.length;i++){
+      const k=labels[i];
+      if(!k)continue;
+      let n=visit(i,k,0),size=0,sx=0,sy=0,l=w,t=h,r=0,b=0;
+      while(n){
+        const q=stack[--n],x=q%w,y=Math.floor(q/w);
+        sx+=x;sy+=y;size++;
+        l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+        if(x)n=visit(q-1,k,n);
+        if(x<w-1)n=visit(q+1,k,n);
+        if(y)n=visit(q-w,k,n);
+        if(y<h-1)n=visit(q+w,k,n);
+      }
+      const dx=r-l+1,dy=b-t+1;
+      if(size<49 || size<dx*dy*.43 || Math.max(dx,dy)>2*Math.min(dx,dy))continue;
+      const x=Math.round(sx/size),y=Math.round(sy/size);
+      try{groups[k-1].push({x,y,size,rgb:sample(ctx,x,y,k-1)});}catch{continue;}
+    }
+    const [reds,greens,blues]=groups.map(g=>g.sort((a,b)=>b.size-a.size).slice(0,24));
+    let found;
+    for(const r of reds)for(const g of greens)for(const b of blues){
+      const sizes=[r.size,g.size,b.size];
+      if(Math.max(...sizes)>2*Math.min(...sizes))continue;
+      const side=Math.sqrt((r.size+g.size+b.size)/3);
+      const u=g.x-r.x,v=g.y-r.y,s=b.x-r.x,t=b.y-r.y;
+      const dist=Math.hypot(u,v),other=Math.hypot(s,t);
+      if(dist<.85*side || dist>1.8*side)continue;
+      let x,y;
+      if(Math.abs(u*s+v*t)<.25*dist*other && Math.abs(other-dist)<.25*dist){
+        x=g.x+s;y=g.y+t;
+      }else if(Math.hypot(s-2*u,t-2*v)<.22*dist){
+        x=Math.round(b.x+s/2);y=Math.round(b.y+t/2);
+      }else continue;
+      let white;
+      try{white=sample(ctx,x,y,3);}catch{continue;}
+      if(Math.min(...white)<100 || Math.max(...white)>1.45*Math.min(...white))continue;
+      if(found)fail("找到多組候選色塊，請手動點選同一張貼紙的四色。");
+      found=[r,g,b,{x,y,rgb:white}].map(p=>({x:(p.x+.5)/w,y:(p.y+.5)/h,rgb:p.rgb}));
+    }
+    if(!found)fail("未找到完整四色，請手動依紅、綠、藍、白取樣，或讓貼紙靠近鏡頭並避開反光。");
+    return found;
+  }
+  return {white,warmth,rgbw,apply,sample,findSticker};
 })();

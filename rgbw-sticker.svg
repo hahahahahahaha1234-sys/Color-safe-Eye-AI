@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="0 0 320 320">
+  <title>ColorSafe RGBW 2×2 實驗貼紙，設計 sRGB 色值，非實測標準色卡</title>
+  <rect width="320" height="320" fill="#242424"/>
+  <rect x="14" y="14" width="140" height="140" fill="#C43C40"/>
+  <rect x="166" y="14" width="140" height="140" fill="#38AA57"/>
+  <rect x="14" y="166" width="140" height="140" fill="#395BC5"/>
+  <rect x="166" y="166" width="140" height="140" fill="#E8E8E8"/>
+</svg>

@@ -239,8 +239,9 @@
       pixels?(pixels.adequate?"ok":"warn"):"",
       pixels?"雙眼跨度 "+pixels.span+" px，眼白 ROI 有效取樣（左／右）"+pixels.left+"／"+pixels.right+"，每側至少 "+pixels.minimum+" 點。":"未評估雙眼像素");
     const rgbw=visual?.balance?.kind==="rgbw" && !!visual.processed;
-    check("sticker-status",rgbw?"已套用":calibration==="未記錄"?"未記錄":"未校色",
-      rgbw?"ok":"warn",rgbw?"手動取樣四色，未經臨床驗證":"白平衡不等於 RGBW 校色");
+    check("sticker-status",rgbw?(visual.balance.reference==="template"?"已校色（範本估算）":"已校色"):calibration==="未記錄"?"未記錄":"未校色",
+      rgbw?"ok":"warn",rgbw?(visual.balance.automatic?"自動取樣，已確認四色":"手動取樣四色")+"，僅供影像對照":
+      visual?.balance?"本次只調整白平衡。下次拍照後可選「開始校色」。":"拍照時請將貼紙一起拍入，再選「開始校色」並確認四色。");
     $("quality-tips").textContent=visual?.issues?.join("。")||"";
     const conditions = record.captureConditions;
     check("capture-condition",visual?.exposed===true?"曝光合適":visual?.exposed===false?"曝光異常":

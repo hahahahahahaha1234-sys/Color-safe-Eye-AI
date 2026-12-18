@@ -15,12 +15,19 @@ window.ImageReview=(()=>{
     input.maxLength=7;
     input.autocomplete="off";
     input.spellcheck=false;
-    input.oninput=refresh;
+    input.oninput=invalidate;
     label.append(input);
     $("reference-colors").append(label);
     return input;
   });
   let revision=0,source=null,points=[],corners=null,cursor=null,balance=null,error="";
+  const confirm=$("rgbw-confirm"), profile=$("sticker-type");
+  const design=["#C43C40","#38AA57","#395BC5","#E8E8E8"];
+  let automatic=false,custom=inputs.map(()=>"");
+  function invalidate(){
+    confirm.checked=false;
+    refresh();
+  }
   const selecting=()=>corners && corners.length<2;
   const amount=()=>mode.value==="rgbw"?4:mode.value==="white"?1:0;
 
@@ -31,6 +38,7 @@ window.ImageReview=(()=>{
     corners=cursor=balance=null;
     error="";
     mode.value="none";
+    automatic=confirm.checked=false;
     $("keep-original").checked=false;
     $("warmth").value="0";
     $("image-tools").hidden=true;
@@ -77,7 +85,12 @@ window.ImageReview=(()=>{
       if(!/^[0-9a-f]{6}$/i.test(value))throw Error("請填寫"+names[i]+"色塊的六位參考色碼。");
       return value.match(/../g).map(v=>parseInt(v,16));
     });
-    return {kind,samples,targets,label:"RGBW 四點校色（手動取樣）",matrix:ColorBalance.rgbw(samples,targets)};
+    const matrix=ColorBalance.rgbw(samples,targets);
+    if(!confirm.checked)throw Error("請核對照片上的四色位置，再勾選下方確認框。");
+    const reference=profile.value==="template"?"template":"custom";
+    const label="RGBW 四點校色（"+(automatic?"自動取樣":"手動取樣")+"，"+
+      (reference==="template"?"範本估算":"自訂參考值")+"）";
+    return {kind,samples,targets,label,matrix,automatic,reference};
   }
 
   function draw(){
@@ -97,6 +110,16 @@ window.ImageReview=(()=>{
       ctx.strokeStyle="#203533";ctx.stroke();
       ctx.strokeStyle=p===cursor?"#ffd063":"white";
       ctx.lineWidth/=2;ctx.stroke();ctx.lineWidth*=2;
+      if(mode.value==="rgbw" && points.includes(p)){
+        const size=Math.max(10,Math.min(w/30,h/24));
+        ctx.font="bold "+size+"px sans-serif";
+        ctx.textAlign="center";
+        const x=Math.min(w-size/2,Math.max(size/2,p.x*w));
+        const y=p.y*h>2*size?p.y*h-size*.65:p.y*h+size*1.6;
+        ctx.strokeStyle="#203533";ctx.fillStyle="white";
+        ctx.strokeText("RGBW"[points.indexOf(p)],x,y);
+        ctx.fillText("RGBW"[points.indexOf(p)],x,y);
+      }
     }
   }
 
@@ -106,6 +129,11 @@ window.ImageReview=(()=>{
     $("temperature-tools").hidden=mode.value!=="temperature";
     $("warmth-value").textContent=$("warmth").value;
     $("reference-tools").hidden=mode.value!=="rgbw";
+    const sticker=mode.value==="rgbw";
+    $("use-rgbw").hidden=sticker;
+    $("confirm-samples").hidden=!sticker||points.length!==4;
+    $("find-rgbw").disabled=!!selecting();
+    $("sample-list").textContent=sticker?points.map((p,i)=>names[i]+" ("+p.rgb.join(", ")+")").join(" · "):"";
     picker.hidden=!corners&&!amount();
     $("undo-point").hidden=!(corners?.length||points.length);
     $("manual-crop").textContent=corners?"取消框選，使用自動定位":"手動框選眼部，僅保存照片";
@@ -136,6 +164,7 @@ window.ImageReview=(()=>{
       try{
         const rgb=ColorBalance.sample(source.getContext("2d"),Math.floor(p.x*source.width),
           Math.floor(p.y*source.height),mode.value==="white"?3:points.length);
+        automatic=confirm.checked=false;
         points.push({...p,rgb});
       }catch(e){$("pick-hint").textContent=e.message;return;}
     }
@@ -155,10 +184,36 @@ window.ImageReview=(()=>{
     cursor[axis]=Math.min(1,Math.max(0,cursor[axis]+(/Left|Up/.test(e.key)?-step:step)));
     draw();
   };
-  mode.onchange=()=>{points=[];refresh();};
+  mode.onchange=()=>{points=[];automatic=false;cursor=null;invalidate();};
+  $("use-rgbw").onclick=()=>{
+    mode.value="rgbw";mode.onchange();profile.focus();
+  };
+  profile.onchange=()=>{
+    const template=profile.value==="template";
+    if(template)custom=inputs.map(el=>el.value);
+    inputs.forEach((el,i)=>{
+      el.readOnly=template;
+      el.value=template?design[i]:custom[i];
+    });
+    invalidate();
+  };
+  $("reset-rgbw").onclick=mode.onchange;
+  $("find-rgbw").onclick=()=>{
+    if(!source || mode.value!=="rgbw" || selecting())return;
+    mode.onchange();
+    try{
+      points=ColorBalance.findSticker(source.getContext("2d"));
+      automatic=true;
+      refresh();
+    }catch(e){$("pick-hint").textContent=e.message;}
+  };
+  confirm.onchange=refresh;
   $("warmth").oninput=refresh;
   $("manual-crop").onclick=()=>{corners=corners?null:[];refresh();};
-  $("undo-point").onclick=()=>{(corners?.length?corners:points).pop();refresh();};
+  $("undo-point").onclick=()=>{
+    if(corners?.length){corners.pop();refresh();}
+    else {points.pop();automatic=false;invalidate();}
+  };
   $("keep-original").onchange=()=>revision++;
   function options(){
     if(selecting())throw Error("請完成兩個角的框選，或取消框選。");

@@ -13,8 +13,8 @@
   <script src="content.js" defer></script>
   <script src="storage.js?v=frame3" defer></script>
   <script src="modules/eye-analyzer.js?v=frame3" defer></script>
-  <script src="modules/color-balance.js" defer></script>
-  <script src="modules/image-review.js" defer></script>
+  <script src="modules/color-balance.js?v=rgbw1" defer></script>
+  <script src="modules/image-review.js?v=rgbw1" defer></script>
   <script src="analysis.js?v=refTab3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
@@ -25,7 +25,7 @@
   <script src="reminder.js?v=20261216g" defer></script>
   <script src="reference-config.js" defer></script>
   <script src="modules/references.js?v=refTab3" defer></script>
-  <script src="app.js?v=refTab3" defer></script>
+  <script src="app.js?v=rgbw1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -188,7 +188,7 @@
       <div class="section-heading"><p class="eyebrow">USER JOURNEY</p><h2>使用者操作流程</h2><p>依照下列步驟建立影像紀錄。登入後儲存於私人雲端。</p></div>
       <div class="steps-grid">
         <article><b>1</b><h3>登入／建立帳號（選擇性）</h3><p>可登入帳號跨裝置管理紀錄。</p></article>
-        <article><b>2</b><h3>選擇白平衡或校色</h3><p>只用手機即可拍攝。有 RGBW 貼紙與參考色值時，可將四色一起拍入。</p></article>
+        <article><b>2</b><h3>選擇白平衡或校色</h3><p>只用手機即可拍攝。有 RGBW 貼紙與參考色值時，可將四色一起拍入。<a href="rgbw-sticker.svg" download>下載 RGBW 貼紙範本</a></p></article>
         <article><b>3</b><h3>手機拍攝或上傳</h3><p>平視鏡頭，讓雙眼與臉部清楚入鏡；也可選擇 JPG、PNG 或 WEBP 圖片。</p></article>
         <article><b>4</b><h3>影像定位與品質檢查</h3><p>檢查雙眼是否完整入鏡、曝光是否合適，以及左右眼的有效取樣是否充足。</p></article>
         <article><b>5</b><h3>查看影像特徵</h3><p>僅呈現程式確實取得且有效的 ROI 與量測數據。</p></article>
@@ -225,6 +225,7 @@
           <section id="image-tools" class="care box" hidden>
             <h3>影像調整與保存</h3>
             <p>可以直接儲存。需要改善色偏時，再選擇以下方式。</p>
+            <button type="button" id="use-rgbw" class="btn btn-outline">照片含 RGBW 貼紙？開始校色</button>
             <label>調整方式
               <select id="balance-mode">
                 <option value="none">保留手機原色</option>
@@ -238,11 +239,24 @@
               <output id="warmth-value">0</output>
             </div>
             <div id="reference-tools" hidden>
-              <p>請填入這批貼紙的標準 sRGB 色碼（六位十六進位），再依序點選照片中的紅、綠、藍、白色塊中心。若沒有參考值，請選白平衡。此校色為實驗性影像調整，未經跨裝置驗證。</p>
+              <h4>1　選擇貼紙參考值</h4>
+              <label>貼紙種類
+                <select id="sticker-type">
+                  <option value="custom">自己的貼紙（輸入標準 sRGB 色碼）</option>
+                  <option value="template">ColorSafe 範本（使用設計色值）</option>
+                </select>
+              </label>
+              <p>範本以設計色值估算，紙張與印刷會影響結果。其他貼紙請填入廠商或實測的六位色碼。沒有參考值可改用白平衡。<a href="rgbw-sticker.svg" download>下載 32 mm 貼紙範本</a></p>
               <div id="reference-colors"></div>
+              <h4>2　找出照片中的四色</h4>
+              <p>支援上紅綠、下藍白的方形貼紙，或紅綠藍白等距排列的長條。也可直接依序點選原圖四色中心。</p>
+              <button type="button" id="find-rgbw" class="btn btn-primary">自動尋找四色</button>
+              <button type="button" id="reset-rgbw">重新手動取樣</button>
+              <p id="sample-list" aria-live="polite"></p>
             </div>
             <p id="pick-hint" role="status"></p>
             <canvas id="pick-image" hidden tabindex="0" aria-label="取樣原圖，使用方向鍵移動、Enter 選取"></canvas>
+            <label id="confirm-samples" class="check-row" hidden><input type="checkbox" id="rgbw-confirm" autocomplete="off">我已確認 R、G、B、W 標記與貼紙及參考值相符，套用校色</label>
             <button type="button" id="undo-point" hidden>取消上一點</button>
             <button type="button" id="manual-crop">手動框選眼部，僅保存照片</button>
             <p id="crop-hint" role="status"></p>
@@ -269,7 +283,7 @@
           <ul>
             <li>平視鏡頭，讓兩側眼角入鏡，不必刻意睜大眼睛。</li>
             <li>避免強烈背光、過曝與明顯反光。</li>
-            <li>如需 RGBW 校色，請讓四色完整入鏡。</li>
+            <li>如需 RGBW 校色，請讓貼紙與雙眼在同一光線下完整入鏡。<a href="rgbw-sticker.svg" download>下載 32 mm 貼紙範本</a>（列印後僅供實驗）</li>
             <li>左右眼應分別定位與計算，不可共用同一組 ROI。</li>
             <li>如未辨識貼紙，紀錄必須標示「未完成校色」。</li>
           </ul>
