@@ -415,9 +415,11 @@
         sessionOriginals.clear();
         if(currentImageData)clearPreview();
         ImageReview.close();
-        if(!$("page-report").hidden || !$("page-database").hidden)navigate("choice");
+        const onDatabase=!$("page-database").hidden;
+        if(!$("page-report").hidden)navigate("choice");
         $("auth-email").value="";
         care.account(user);
+        if(onDatabase)navigate(user ? "database" : "choice");
       }
       google.hidden = Boolean(user);
       form.classList.toggle("signed-in",Boolean(user));
@@ -821,7 +823,7 @@
       }
     });
     navigate=activatePage;
-    activatePage(care.initial(), false);
+    activatePage(location.hash==="#page-database" ? "database" : care.initial(), false);
     window.addEventListener("hashchange", () => {
       const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
       const target = document.getElementById(hash);

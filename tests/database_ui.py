@@ -19,7 +19,14 @@ with sync_playwright() as w:
         page.check("#consent-check")
         page.click("#enter-site")
 
-        page.click("#personal")
+        page.click('#choice [data-go="database"]')
+        expect(page.locator("#page-database")).to_be_visible()
+        page.reload()
+        expect(page.locator("#page-database")).to_be_visible()
+        page.click("#back-home")
+        page.click('#family [data-go="database"]')
+        expect(page.locator("#page-database")).to_be_visible()
+        page.click("#back-home")
         requests=[]
         def reference(route):
             requests.append(route.request.url)

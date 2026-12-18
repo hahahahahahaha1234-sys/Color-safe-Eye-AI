@@ -15,17 +15,17 @@
   <script src="modules/eye-analyzer.js?v=frame3" defer></script>
   <script src="modules/color-balance.js" defer></script>
   <script src="modules/image-review.js" defer></script>
-  <script src="analysis.js?v=refTab2" defer></script>
+  <script src="analysis.js?v=refTab3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=refTab2">
+  <link rel="stylesheet" href="ocean.css?v=refTab3">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="care.js?v=frame3" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
   <script src="reference-config.js" defer></script>
-  <script src="modules/references.js?v=refTab2" defer></script>
-  <script src="app.js?v=refTab2" defer></script>
+  <script src="modules/references.js?v=refTab3" defer></script>
+  <script src="app.js?v=refTab3" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -101,6 +101,7 @@
         <button class="entry" id="personal"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>個人與家庭版<span>幫自己或家人拍照、寫日記</span><b>開始記錄　→</b></button>
         <button class="entry" id="professional"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M5 21V3h14v18M12 6v6M9 9h6M10 21v-5h4v5"/></svg>醫療專業版<span>登入後取得醫師邀請碼、查看授權紀錄</span><b>進入醫療端　→</b></button>
       </div>
+      <div class="welcome"><button type="button" data-go="database" class="btn btn-outline"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>資料庫比對</button></div>
       <p class="welcome">僅供紀錄與研究，無法診斷或排除疾病。</p>
     </section>
     <section id="family" class="care">
@@ -119,6 +120,7 @@
         <button id="visit"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5h12v16H6ZM9 5V3h6v2M9 11h6M9 15h4"/></svg>給醫師看我的紀錄</button>
         <button id="clinics"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>尋找附近眼科</button>
       </div>
+      <button type="button" data-go="database" class="btn btn-outline"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>資料庫比對</button>
       <button class="reminder-open" type="button" aria-haspopup="dialog">每日提醒</button>
       <p>若有眼部不適，請尋求眼科評估。症狀突然或嚴重時請儘速就醫。</p>
     </section>
@@ -373,7 +375,7 @@
 </section>
     <section id="history" class="page-section">
       <div class="section-heading"><p class="eyebrow">IMAGE HISTORY</p><h2>歷史紀錄</h2><p>登入後，影像與歷史紀錄會同步至你的私人帳號；尚未設定雲端服務時，將無法使用跨裝置同步。請勿在共用裝置上保存敏感影像。</p></div>
-      <div class="button-row"><button type="button" class="btn btn-outline reminder-open" aria-haspopup="dialog">每日提醒</button><button id="history-trend" class="btn btn-outline">看個人影像趨勢</button><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除此人的紀錄</button></div>
+      <div class="button-row"><button type="button" class="btn btn-outline reminder-open" aria-haspopup="dialog">每日提醒</button><button type="button" data-go="database" class="btn btn-outline"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>資料庫比對</button><button id="history-trend" class="btn btn-outline">看個人影像趨勢</button><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除此人的紀錄</button></div>
       <p id="history-status" role="status"></p><label>查看成員 <select id="history-member"></select></label>
       <div id="history-list" class="history-grid"><p class="empty-state">目前尚無影像紀錄。</p></div>
     </section>
