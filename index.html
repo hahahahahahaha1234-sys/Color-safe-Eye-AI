@@ -3,24 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f3f9fc">
+  <meta name="theme-color" content="#f7f6f2">
   <meta name="description" content="ColorSafe EYE-AI 眼部影像特徵量化與個人影像紀錄">
   <title>ColorSafe EYE-AI｜眼部影像紀錄</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+TC:wght@400;500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
   <script id="auth-sdk" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
   <script src="supabase-config.js" defer></script>
   <script src="content.js" defer></script>
-  <script src="storage.js?v=20261217e" defer></script>
-  <script src="modules/eye-analyzer.js" defer></script>
-  <script src="analysis.js?v=20261217a" defer></script>
+  <script src="storage.js?v=frame3" defer></script>
+  <script src="modules/eye-analyzer.js?v=frame3" defer></script>
+  <script src="modules/color-balance.js" defer></script>
+  <script src="modules/image-review.js" defer></script>
+  <script src="analysis.js?v=refTab3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=20261216h">
+  <link rel="stylesheet" href="ocean.css?v=refTab3">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=20261217e" defer></script>
+  <script src="care.js?v=frame3" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
-  <script src="app.js?v=20261217b" defer></script>
+  <script src="reference-config.js" defer></script>
+  <script src="modules/references.js?v=refTab3" defer></script>
+  <script src="app.js?v=refTab3" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -39,7 +44,9 @@
           <li>相機僅在你按下拍攝功能並授權後啟用；你也可以改用上傳照片。</li>
           <li>登入後，影像與歷史紀錄會儲存在 Supabase 私人雲端空間，並以帳號權限隔離；尚未登入時不能查看雲端紀錄。</li>
           <li>訪客預設僅在本頁暫存，也可選擇在瀏覽器保存。醫師只能讀取你授權的紀錄，已下載的副本無法撤回。帳號資料與雲端紀錄依服務設定保存；請妥善保管登入資訊，並避免在共用裝置保持登入。</li>
+          <li>資料庫比對為選用功能，另行同意並按下開始後才會下載研究統計資料。比對不會將照片或量測值傳給研究資料庫。</li>
           <li>搜尋附近眼科診所時，只有在你主動點選地圖功能後，才會開啟 Google Maps；位置權限由瀏覽器及地圖服務另行處理。</li>
+          <li>報告保留未調色的眼部裁切圖。完整原檔可能含臉部及定位資訊，預設只在本頁暫存。另行勾選後才隨紀錄保存。醫師分享限眼部裁切與報告，不含另存的完整原檔。</li>
           <li>請勿上傳可識別他人身分的照片，未經本人同意不得拍攝或保存他人影像。</li>
           <li>本網站目前為展示與研究原型，尚未完成完整資安、臨床及量測效度驗證。</li>
         </ul>
@@ -63,13 +70,14 @@
       <img class="site-logo" src="colorsafe-logo.webp" alt="">
       <span><strong>ColorSafe EYE-AI</strong><small>眼部影像特徵量化與紀錄</small></span>
     </a>
-    <button id="menu-toggle" class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false">☰</button>
+    <button id="menu-toggle" class="menu-toggle" aria-label="開啟導覽選單" aria-expanded="false"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
     <nav id="main-nav" class="main-nav" aria-label="主要分頁導覽">
       <a href="#page-home" class="nav-link active" data-page="home">首頁</a>
       <a href="#page-guide" class="nav-link" data-page="guide">使用說明</a>
       <a href="#page-analysis" class="nav-link" data-page="analysis">影像紀錄</a>
       <a href="#page-review" class="nav-link" data-page="review">紀錄檢視</a>
       <a href="#page-history" class="nav-link" data-page="history">歷史紀錄</a>
+      <a href="#page-database" class="nav-link" data-page="database">資料庫比對</a>
       <a href="#page-account" class="nav-link" data-page="account">登入／帳號</a>
       <a href="#page-feedback" class="nav-link" data-page="feedback">使用體驗回饋</a>
       <a href="#page-health" class="nav-link" data-page="health">健康資訊</a>
@@ -81,20 +89,23 @@
   <main id="main">
     <div id="toolbar" class="care">
       <button data-go="choice">切換版本</button><button id="back-home">我的首頁</button>
+      <button id="easy" aria-pressed="false">簡易模式</button>
       <button id="smaller" aria-label="縮小字體">A−</button><button id="larger" aria-label="放大字體">A＋</button>
     </div>
     <section id="choice" class="care">
       <div class="welcome">
         <img class="intro-logo" src="colorsafe-logo.webp" alt="ColorSafe EYE-AI">
-        <h1>今天想做什麼？</h1><p>記下眼睛的變化，讓看診時更容易說清楚。</p>
+        <h1>讓每一次眼部影像，<br><span>都成為值得追蹤的健康紀錄。</span></h1><p>用手機拍攝或上傳照片，記錄眼部色彩與亮度，回顧不同日期的變化。</p>
       </div>
       <div class="pair">
-        <button class="entry" id="personal">個人與家庭版<span>幫自己或家人拍照、寫日記</span><b>開始記錄　→</b></button>
-        <button class="entry" id="professional">醫療專業版<span>登入後取得醫師邀請碼、查看授權紀錄</span><b>進入醫療端　→</b></button>
+        <button class="entry" id="personal"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>個人與家庭版<span>幫自己或家人拍照、寫日記</span><b>開始記錄　→</b></button>
+        <button class="entry" id="professional"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21h18M5 21V3h14v18M12 6v6M9 9h6M10 21v-5h4v5"/></svg>醫療專業版<span>登入後取得醫師邀請碼、查看授權紀錄</span><b>進入醫療端　→</b></button>
       </div>
+      <div class="welcome"><button type="button" data-go="database" class="btn btn-outline"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>資料庫比對</button></div>
       <p class="welcome">僅供紀錄與研究，無法診斷或排除疾病。</p>
     </section>
     <section id="family" class="care">
+      <ol class="progress" aria-label="影像紀錄進度"><li aria-current="step">選擇成員</li><li>拍攝</li><li>品質檢查</li><li>儲存</li></ol>
       <h1>眼睛日記</h1>
       <div class="box">
         <label>這次幫誰記錄？ <select id="member"><option>我自己</option></select></label>
@@ -104,17 +115,19 @@
         <a href="#account">登入或管理帳號 →</a>
       </div>
       <div class="pair">
-        <button class="primary" id="capture">拍攝今天的眼睛</button>
-        <button id="past">看看以前的照片</button>
-        <button id="visit">給醫師看我的紀錄</button>
-        <button id="clinics">尋找附近眼科</button>
+        <button class="primary" id="capture"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>拍攝今天的眼睛</button>
+        <button id="past"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5M17 8h.1"/></svg>看看以前的照片</button>
+        <button id="visit"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5h12v16H6ZM9 5V3h6v2M9 11h6M9 15h4"/></svg>給醫師看我的紀錄</button>
+        <button id="clinics"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>尋找附近眼科</button>
       </div>
+      <button type="button" data-go="database" class="btn btn-outline"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>資料庫比對</button>
       <button class="reminder-open" type="button" aria-haspopup="dialog">每日提醒</button>
       <p>若有眼部不適，請尋求眼科評估。症狀突然或嚴重時請儘速就醫。</p>
     </section>
     <section class="care" id="saved">
-      <h1>已儲存這次的紀錄</h1><p id="save-result"></p>
-      <button id="see-last">看看照片</button> <button class="primary" data-go="family">完成</button>
+      <ol class="progress" aria-label="影像紀錄進度"><li>選擇成員</li><li>拍攝</li><li>品質檢查</li><li aria-current="step">儲存</li></ol>
+      <h1>已儲存這次的紀錄</h1><p role="status" id="save-result"></p>
+      <button id="open-saved" class="primary">查看分析報告</button> <button id="see-last">看看照片</button> <button class="primary" data-go="family">完成</button>
     </section>
     <section class="care" id="review">
       <h1 id="review-title"></h1>
@@ -133,8 +146,8 @@
     <section id="home" class="page-section hero-section">
       <div class="hero-copy">
         <p class="eyebrow">SMARTPHONE-BASED OCULAR IMAGE RECORD</p>
-        <h1>讓眼部影像紀錄<br><span>更簡單、更有依據</span></h1>
-        <p class="lead">透過手機、微型 RGBW 校色貼紙與瀏覽器影像處理，建立可回顧的眼部影像紀錄。</p>
+        <h1>讓每一次眼部影像，<br><span>都成為值得追蹤的健康紀錄。</span></h1>
+        <p class="lead">ColorSafe EYE-AI 在瀏覽器中定位雙眼、檢查影像品質，並記錄眼白色彩與瞳孔區域亮度，方便日後比較。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#analysis">開始影像紀錄</a>
           <a class="btn btn-outline" href="#account">登入／Google 帳號</a>
@@ -143,12 +156,9 @@
         <p class="notice-line">本系統不是醫療診斷、疾病篩檢或風險評估工具。</p>
       </div>
       <div class="hero-visual" aria-label="RGBW 校色概念示意">
-        <div class="eye-illustration">
-          <div class="eye-outline"><div class="iris"><span></span></div></div>
-          <div class="scan-corner c1"></div><div class="scan-corner c2"></div>
-          <div class="scan-corner c3"></div><div class="scan-corner c4"></div>
-        </div>
-        <div class="color-chip"><i></i><i></i><i></i><i></i></div>
+        <img class="hero-mark" src="colorsafe-logo.webp" alt="ColorSafe 眼部影像與四色參考標誌">
+
+        
         <p>RGBW 參考色塊｜影像校色概念</p>
       </div>
     </section>
@@ -178,9 +188,9 @@
       <div class="section-heading"><p class="eyebrow">USER JOURNEY</p><h2>使用者操作流程</h2><p>依照下列步驟建立影像紀錄。登入後儲存於私人雲端。</p></div>
       <div class="steps-grid">
         <article><b>1</b><h3>登入／建立帳號（選擇性）</h3><p>可登入帳號跨裝置管理紀錄。</p></article>
-        <article><b>2</b><h3>貼上校色貼紙</h3><p>將 RGBW 校色貼紙貼於眼睛下方顴骨處，避免遮住眼睛。</p></article>
-        <article><b>3</b><h3>手機拍攝或上傳</h3><p>平視鏡頭，讓眼睛與貼紙清楚入鏡；也可選擇 JPG、PNG 或 WEBP 圖片。</p></article>
-        <article><b>4</b><h3>影像定位與品質檢查</h3><p>依系統實際支援情況檢查眼部定位、影像清晰度與校色狀態。</p></article>
+        <article><b>2</b><h3>選擇白平衡或校色</h3><p>只用手機即可拍攝。有 RGBW 貼紙與參考色值時，可將四色一起拍入。</p></article>
+        <article><b>3</b><h3>手機拍攝或上傳</h3><p>平視鏡頭，讓雙眼與臉部清楚入鏡；也可選擇 JPG、PNG 或 WEBP 圖片。</p></article>
+        <article><b>4</b><h3>影像定位與品質檢查</h3><p>檢查雙眼是否完整入鏡、曝光是否合適，以及左右眼的有效取樣是否充足。</p></article>
         <article><b>5</b><h3>查看影像特徵</h3><p>僅呈現程式確實取得且有效的 ROI 與量測數據。</p></article>
         <article><b>6</b><h3>查看健康提醒</h3><p>閱讀拍攝限制與就醫提醒；本系統不提供疾病判讀。</p></article>
         <article><b>7</b><h3>尋找眼科診所</h3><p>可自行開啟 Google Maps 搜尋附近眼科診所。</p></article>
@@ -189,7 +199,8 @@
     </section>
 
     <section id="analysis" class="page-section">
-      <div class="section-heading"><p class="eyebrow">IMAGE CAPTURE</p><h2>眼部影像紀錄</h2><p>請在光線均勻、影像清晰的環境下拍攝。若使用校色貼紙，請確認色塊完整入鏡。</p></div>
+      <ol class="progress" aria-label="影像紀錄進度"><li>選擇成員</li><li aria-current="step">拍攝</li><li>品質檢查</li><li>儲存</li></ol>
+      <div class="section-heading"><p class="eyebrow">IMAGE CAPTURE</p><h2>眼部影像紀錄</h2><p>請在光線均勻處拍攝，保持雙眼清晰入鏡。若使用校色貼紙，請確認色塊完整入鏡。</p></div>
       <div class="analysis-layout">
         <div class="panel">
           <h3>影像輸入</h3>
@@ -201,7 +212,7 @@
           </div>
           <div class="care" id="camera-guide">
             <label><input id="auto" type="checkbox"> 穩定後倒數 3 秒自動拍照</label>
-            <p id="hint" role="status">請確認雙眼與貼紙都入鏡。系統不會自動辨識貼紙。</p>
+            <p id="hint" role="status">平視手機，讓整張臉與雙眼入鏡。貼紙為選用。</p>
           </div>
           <div class="camera-frame" id="camera-frame" role="region" aria-label="相機預覽"><video id="camera-video" autoplay playsinline muted hidden></video><canvas id="eye-overlay" aria-hidden="true" hidden></canvas><img id="image-preview" alt="上傳或拍攝的眼部影像預覽" hidden><span id="camera-placeholder">相機畫面將顯示於此</span><span id="eye-tracking-status" class="tracking-status" hidden>眼部定位載入中…</span></div>
           <div class="button-row">
@@ -211,6 +222,35 @@
           </div>
           <label class="upload-label" for="image-upload">或選擇既有照片（JPG／PNG／WEBP，8 MB 內）</label>
           <input id="image-upload" type="file" accept="image/jpeg,image/png,image/webp">
+          <section id="image-tools" class="care box" hidden>
+            <h3>影像調整與保存</h3>
+            <p>可以直接儲存。需要改善色偏時，再選擇以下方式。</p>
+            <label>調整方式
+              <select id="balance-mode">
+                <option value="none">保留手機原色</option>
+                <option value="temperature">手機白平衡（手動冷暖）</option>
+                <option value="white">點選中性白／灰色</option>
+                <option value="rgbw">RGBW 貼紙校色</option>
+              </select>
+            </label>
+            <div id="temperature-tools" hidden>
+              <label>偏冷 <input type="range" id="warmth" min="-50" max="50" value="0"> 偏暖</label>
+              <output id="warmth-value">0</output>
+            </div>
+            <div id="reference-tools" hidden>
+              <p>請填入這批貼紙的標準 sRGB 色碼（六位十六進位），再依序點選照片中的紅、綠、藍、白色塊中心。若沒有參考值，請選白平衡。此校色為實驗性影像調整，未經跨裝置驗證。</p>
+              <div id="reference-colors"></div>
+            </div>
+            <p id="pick-hint" role="status"></p>
+            <canvas id="pick-image" hidden tabindex="0" aria-label="取樣原圖，使用方向鍵移動、Enter 選取"></canvas>
+            <button type="button" id="undo-point" hidden>取消上一點</button>
+            <button type="button" id="manual-crop">手動框選眼部，僅保存照片</button>
+            <p id="crop-hint" role="status"></p>
+            <div id="adjusted-preview" hidden><strong>調整預覽</strong><canvas id="adjusted-image"></canvas></div>
+            <a id="download-original" download>下載完整原檔</a>
+            <label class="check-row"><input type="checkbox" id="keep-original">另存完整原檔（可能含臉部與位置資訊）</label>
+            <p id="original-note"></p>
+          </section>
           <details id="diary" class="care box">
             <summary>今天眼睛舒服嗎？（可略過）</summary>
             <div id="symptoms"></div>
@@ -219,7 +259,7 @@
             <label>補充說明（可用手機鍵盤語音輸入）<textarea id="memo" maxlength="300"></textarea></label>
           </details>
           <div class="button-row">
-            <button id="analyze-image" class="btn btn-primary" disabled>檢查並儲存照片</button>
+            <button id="analyze-image" class="btn btn-primary" disabled>分析並儲存照片</button>
             <button id="clear-image" class="btn btn-light">清除影像</button>
           </div>
           <p id="analysis-status" class="status-message" role="status">尚未選擇影像。</p>
@@ -227,9 +267,9 @@
         <aside class="panel guidance-panel">
           <h3>拍攝提醒</h3>
           <ul>
-            <li>保持眼睛自然張開，避免刻意拉扯眼皮。</li>
+            <li>平視鏡頭，讓兩側眼角入鏡，不必刻意睜大眼睛。</li>
             <li>避免強烈背光、過曝與明顯反光。</li>
-            <li>校色貼紙須完整出現在照片中。</li>
+            <li>如需 RGBW 校色，請讓四色完整入鏡。</li>
             <li>左右眼應分別定位與計算，不可共用同一組 ROI。</li>
             <li>如未辨識貼紙，紀錄必須標示「未完成校色」。</li>
           </ul>
@@ -240,33 +280,76 @@
     </section>
 
     <section id="report" class="page-section soft-section">
-      <div class="section-heading"><p class="eyebrow">OCULAR IMAGE ANALYSIS REPORT</p><h2>眼部影像分析報告</h2><p>分析結果以影像特徵量化與資料有效性為核心，不轉換成疾病診斷或風險分級。</p></div>
-      <div class="report-meta panel">
-        <div><span>紀錄時間</span><strong id="report-time">尚無紀錄</strong></div>
-        <div><span>影像品質</span><strong id="quality-status">尚未檢查</strong></div>
-        <div><span>校色狀態</span><strong id="calibration-status">尚未確認</strong></div>
+      <a class="text-link" href="#history">← 返回歷史紀錄</a>
+      <header class="report-head">
+        <p class="eyebrow">OCULAR IMAGE ANALYSIS REPORT</p>
+        <h2>眼部影像分析報告</h2>
+        <p id="report-ref"></p>
+        <div class="report-meta">
+          <div><span>紀錄時間</span><strong id="report-time"></strong></div>
+          <div><span>影像品質</span><strong id="quality-status"></strong></div>
+          <div><span>校色狀態</span><strong id="calibration-status"></strong></div>
+        </div>
+      </header>
+      <h3 class="subheading"><span>01</span> 影像品質檢查</h3>
+      <div class="four-grid checks">
+        <div class="metric-card"><span>雙眼定位</span><strong id="eye-location"></strong><small></small></div>
+        <div class="metric-card"><span>雙眼有效像素</span><strong id="image-clarity"></strong><small></small></div>
+        <div class="metric-card"><span>RGBW 貼紙校色</span><strong id="sticker-status"></strong><small></small></div>
+        <div class="metric-card"><span>拍攝條件</span><strong id="capture-condition"></strong><small></small></div>
       </div>
-      <h3 class="subheading">01｜影像品質檢查</h3>
-      <div class="four-grid">
-        <div class="metric-card"><span>雙眼定位</span><strong id="eye-location">尚未取得</strong><small>左右眼應獨立定位</small></div>
-        <div class="metric-card"><span>影像清晰度</span><strong id="image-clarity">尚未取得</strong><small>需有實際品質檢查結果</small></div>
-        <div class="metric-card"><span>RGBW 貼紙辨識</span><strong id="sticker-status">尚未確認</strong><small>未辨識時不可視為已校色</small></div>
-        <div class="metric-card"><span>拍攝條件</span><strong id="capture-condition">尚未取得</strong><small>光線、曝光及反光</small></div>
+      <p id="quality-tips"></p>
+      <h3 class="subheading"><span>02</span> 眼部影像特徵分析</h3>
+      <div class="four-grid readings">
+        <div class="metric-card"><span>鞏膜黃色特徵</span><strong id="sclera-yellow"></strong><small>鞏膜 ROI<br>CIELAB b*</small></div>
+        <div class="metric-card"><span>鞏膜紅色特徵</span><strong id="sclera-red"></strong><small>鞏膜 ROI<br>CIELAB a*</small></div>
+        <div class="metric-card"><span>瞳孔區域亮度</span><strong id="pupil-brightness"></strong><small>瞳孔中心 ROI<br>CIELAB L*</small></div>
+        <div class="metric-card"><span>虹膜周邊色彩特徵</span><strong id="iris-color"></strong><small>虹膜外圈與內圈 ROI<br>亮度差 ΔL*</small></div>
       </div>
-      <h3 class="subheading">02｜眼部影像特徵分析</h3>
-      <div class="four-grid">
-        <div class="metric-card"><span>鞏膜黃色特徵</span><strong id="sclera-yellow">尚未取得有效量測值</strong><small>鞏膜 ROI｜CIELAB b*</small></div>
-        <div class="metric-card"><span>鞏膜紅色特徵</span><strong id="sclera-red">尚未取得有效量測值</strong><small>鞏膜 ROI｜CIELAB a*／紅色像素比例</small></div>
-        <div class="metric-card"><span>瞳孔區域亮度</span><strong id="pupil-brightness">尚未取得有效量測值</strong><small>瞳孔 ROI｜平均亮度／L*</small></div>
-        <div class="metric-card"><span>虹膜周邊色彩特徵</span><strong id="iris-color">尚未取得有效量測值</strong><small>虹膜 ROI｜RGB／CIELAB 分布</small></div>
+      <h4 class="compare-title">影像前後對照</h4>
+      <p>點選影像可放大。主報告、左右眼數值與歷史趨勢均使用未調色的影像。定位線和取樣標記不代表校色。</p>
+      <div id="report-photo"></div>
+      <h3 class="subheading"><span>03</span> 左右眼數據比較</h3>
+      <div class="panel">
+        <table id="side-comparison">
+          <thead><tr><th>鞏膜 ROI</th><th>影像左側</th><th>影像右側</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <small>依影像方向標示，自拍鏡像可能與本人左右眼相反。</small>
       </div>
-      <h3 class="subheading">03｜左右眼數據比較</h3>
-      <div class="panel"><p id="side-comparison">尚未取得左右眼有效 ROI 數據。取得資料後，應分別顯示左右眼的實際量測值、ROI、色彩空間及單位／量綱。</p></div>
-      <h3 class="subheading">04｜歷史影像比較</h3>
-      <div class="panel"><p>歷史比較應同時標示拍攝日期、裝置、拍攝條件、校色狀態及演算法版本。只有拍攝與校色條件相容時，才適合進行數值趨勢比較。</p><a href="#history" class="text-link">前往歷史紀錄 →</a></div>
-      <h3 class="subheading">05｜健康提醒與限制</h3>
-      <div class="notice-card"><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
+      <button type="button" class="btn btn-outline" id="open-database">前往資料庫比對（選用）</button>
+      <h3 class="subheading"><span>04</span> 歷史影像比較</h3>
+      <div class="panel">
+        <div id="report-trend"></div>
+        <button class="btn btn-outline" type="button" id="compare-photos">前往紀錄檢視與照片比較</button>
+        <p>請先核對裝置、光線、校色及演算法版本。拍攝條件不同時，不宜直接比較數值。</p>
+        <a href="#history" class="text-link">前往歷史紀錄 →</a>
+      </div>
+      <h3 class="subheading"><span>05</span> 健康提醒與報告說明</h3>
+      <div class="notice-card"><strong>影像分析無法取代眼科診察</strong><p>若有眼痛、突然視力下降或眼部外傷，請儘速就醫。眼白明顯發黃亦應就醫評估。</p><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
     <div class="panel"><a class="btn btn-primary" href="#feedback">填寫使用體驗回饋</a></div>
+    </section>
+
+    <section id="database" class="page-section">
+      <div class="section-heading"><p class="eyebrow">REFERENCE COMPARISON</p>
+        <h2>資料庫比對</h2><p>將個人眼部影像數值與研究資料的中位數比較。此功能可自由選用，不影響拍攝與歷史紀錄。</p>
+      </div>
+      <div class="panel reference-panel">
+        <h3>選擇紀錄</h3>
+        <p id="reference-state" role="status"></p>
+        <select aria-label="比對紀錄" id="reference-record" disabled></select>
+        <h3>資料庫比對隱私聲明</h3>
+        <p>按下「開始比對」才會下載已設定的研究統計資料。來源網站可看到 IP 位址等連線資訊。比對在本機完成，不會將照片、帳號或量測值傳給研究資料庫。</p>
+        <p>只使用所選成員截至該筆紀錄的最近 7 筆資料。取消勾選或離開分頁會清除比對結果，不影響原始紀錄。</p>
+        <label class="reference-accept"><input type="checkbox" autocomplete="off" id="reference-consent">我已閱讀並同意本次資料庫比對隱私聲明</label>
+        <div class="reference-actions">
+          <button class="btn btn-primary" type="button" id="compare-references" disabled>開始比對</button>
+          <a class="btn btn-outline" href="#history">返回歷史紀錄</a>
+        </div>
+      </div>
+      <h3 class="subheading">資料來源與比對結果</h3>
+      <p>實線為個人紀錄，虛線為資料庫中位數。僅一筆時顯示單點。照明、設備與取景都會影響結果，統計範圍不代表健康標準或疾病機率。</p>
+      <div id="reference-cards"></div>
     </section>
 
     <section id="account" class="page-section"><div class="section-heading"><h2>登入／帳號</h2><p>登入後可保存私人歷史紀錄，也可不登入直接分析。</p></div>
@@ -291,8 +374,8 @@
       </div>
 </section>
     <section id="history" class="page-section">
-      <div class="section-heading"><p class="eyebrow">LOCAL IMAGE RECORDS</p><h2>歷史紀錄</h2><p>登入後，影像與歷史紀錄會同步至你的私人帳號；尚未設定雲端服務時，將無法使用跨裝置同步。請勿在共用裝置上保存敏感影像。</p></div>
-      <div class="button-row"><button type="button" class="btn btn-outline reminder-open" aria-haspopup="dialog">每日提醒</button><button id="history-trend" class="btn btn-outline">看個人影像趨勢</button><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除此人的紀錄</button></div>
+      <div class="section-heading"><p class="eyebrow">IMAGE HISTORY</p><h2>歷史紀錄</h2><p>登入後，影像與歷史紀錄會同步至你的私人帳號；尚未設定雲端服務時，將無法使用跨裝置同步。請勿在共用裝置上保存敏感影像。</p></div>
+      <div class="button-row"><button type="button" class="btn btn-outline reminder-open" aria-haspopup="dialog">每日提醒</button><button type="button" data-go="database" class="btn btn-outline"><svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>資料庫比對</button><button id="history-trend" class="btn btn-outline">看個人影像趨勢</button><button id="refresh-history" class="btn btn-outline">重新整理</button><button id="delete-all-history" class="btn btn-light">清除此人的紀錄</button></div>
       <p id="history-status" role="status"></p><label>查看成員 <select id="history-member"></select></label>
       <div id="history-list" class="history-grid"><p class="empty-state">目前尚無影像紀錄。</p></div>
     </section>
@@ -354,9 +437,9 @@
         <h3>四、資料庫與資料集</h3>
         <p>簡報說明目前以網路公開眼科影像資料集為研究來源。由於研究尚未通過人體研究倫理審查（IRB），不得自行拍攝受試者眼睛影像作為模型訓練資料。未來若完成倫理審查並與醫療機構合作，才可依核准程序蒐集資料。</p>
         <div class="three-grid">
-          <article class="info-card"><h4>Eye Conjunctiva Segmentation</h4><p>規劃用於訓練模型辨識結膜（眼白）區域。</p></article>
-          <article class="info-card"><h4>SBVPI</h4><p>簡報列為眼白、虹膜與瞳孔分割相關資料集。</p></article>
-          <article class="info-card"><h4>EyeHealer</h4><p>簡報列為眼部異常辨識研究資料來源。</p></article>
+          <article class="info-card"><h4>Eye Conjunctiva Segmentation</h4><p>下眼瞼結膜影像，僅供拍攝條件比較，不與眼白顏色混用。</p></article>
+          <article class="info-card"><h4>SBVPI</h4><p>眼白、虹膜與瞳孔研究資料，須向研究單位申請。</p></article>
+          <article class="info-card"><h4>EyeHealer</h4><p>裂隙燈眼前節影像，須經資料存取委員會審核。</p></article>
         </div>
         <div class="flow-line"><span>蒐集公開資料集</span><b>→</b><span>資料檢查</span><b>→</b><span>模型訓練</span><b>→</b><span>瀏覽器整合</span></div>
         <p>資料檢查包含重複影像、患者分組、格式統一與標籤品質確認。資料集名稱、版本、授權及實際欄位應在研究使用前再次核對。</p>
@@ -476,6 +559,13 @@
     <span>到了今天的紀錄時間。</span>
     <button type="button" id="reminder-dismiss">知道了</button>
   </aside>
+  <dialog id="photo-viewer" aria-labelledby="photo-label">
+    <header><strong id="photo-label"></strong>
+      <button type="button" class="btn btn-outline" id="photo-zoom">放大兩倍</button>
+      <button type="button" class="btn btn-primary" id="photo-close">關閉</button>
+    </header>
+    <div id="photo-scroll"></div>
+  </dialog>
   <footer class="site-footer">
     <div><strong>ColorSafe EYE-AI</strong><p>眼部影像特徵量化與個人影像紀錄</p></div>
     <p>本網站為教育與研究原型，非醫療診斷工具。</p>
@@ -483,7 +573,7 @@
   </footer>
 
   <dialog id="privacy-dialog" class="privacy-dialog">
-    <div class="dialog-content"><button id="close-privacy" class="dialog-close" aria-label="關閉">×</button><h2>隱私與醫療免責說明</h2><p>訪客紀錄預設關頁即清除，可選擇保留在裝置。登入後紀錄儲存在私人雲端。相機僅於使用者主動授權時啟用。登入驗證與雲端紀錄由 Supabase 提供；地圖服務由 Google Maps 提供。請勿上傳未經同意的他人影像。</p><p>本系統僅提供影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。若有眼部不適或健康疑慮，請尋求眼科專業評估。</p><button id="close-privacy-bottom" class="btn btn-primary">我知道了</button></div>
+    <div class="dialog-content"><button id="close-privacy" class="dialog-close" aria-label="關閉">×</button><h2>隱私與醫療免責說明</h2><p>訪客紀錄預設關頁即清除，可選擇保留在裝置。登入後紀錄儲存在私人雲端。完整原檔預設僅在本頁暫存，可勾選另存。醫師分享限裁切影像與報告，不含完整原檔。相機僅於使用者主動授權時啟用。登入驗證與雲端紀錄由 Supabase 提供；地圖服務由 Google Maps 提供。請勿上傳未經同意的他人影像。</p><p>本系統僅提供影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。若有眼部不適或健康疑慮，請尋求眼科專業評估。</p><button id="close-privacy-bottom" class="btn btn-primary">我知道了</button></div>
   </dialog>
 </body>
 </html>

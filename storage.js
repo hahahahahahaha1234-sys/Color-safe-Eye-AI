@@ -24,24 +24,41 @@
     currentUser = data.user;
     return currentUser;
   }
-  async function addRecord(record, expectedOwner) {
+  async function addRecord(record, expectedOwner, allowOriginal=false) {
     const user = await getUser();
     if (!user || user.id !== expectedOwner) throw new Error("請先登入，才能將紀錄同步到帳號。");
     const db = getClient();
     const path = user.id + "/" + crypto.randomUUID() + ".jpg";
-    const response = await fetch(record.imageData);
-    const blob = await response.blob();
-    const { error: uploadError } = await db.storage.from("eye-images").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
-    if (uploadError) throw uploadError;
-    const { data, error } = await db.from("eye_records").insert({
-      user_id: user.id, source_name: record.sourceName, quality: record.quality,
-      calibration: record.calibration, device: record.device,
-      capture_conditions: record.captureConditions, algorithm_version: record.algorithmVersion,
-      analysis_report: {member:record.member,diary:record.diary,overlay:record.overlay,measurements:record.measurements,screening:record.screening,risk:record.risk,located:record.located},
-      image_path: path, created_at: new Date(record.createdAt).toISOString()
-    }).select().single();
-    if (error) {
-      await db.storage.from("eye-images").remove([path]);
+    // The optional full file is a separate owner object. Never put its bytes or
+    // signed URL in analysis_report, which can be read through care_open.
+    const bucket=db.storage.from("eye-images"), uploaded=[];
+    async function upload(key,src){
+      const file=await (await fetch(src)).blob();
+      const {error}=await bucket.upload(key,file,{contentType:file.type||"image/jpeg",upsert:false});
+      if(error) throw error;
+      uploaded.push(key);
+    }
+    let data,originalExt;
+    try {
+      await upload(path,record.imageData);
+      if(allowOriginal && record.originalData){
+        originalExt=/^data:image\/(jpeg|webp|png);base64,/i.exec(record.originalData)?.[1]?.toLowerCase();
+        if(!originalExt) throw Error("原檔格式不支援。");
+        await upload(path+".original."+originalExt,record.originalData);
+      }
+      const result=await db.from("eye_records").insert({
+        user_id:user.id,source_name:record.sourceName,quality:record.quality,
+        calibration:record.calibration,device:record.device,
+        capture_conditions:record.captureConditions,algorithm_version:record.algorithmVersion,
+        analysis_report:{member:record.member,diary:record.diary,overlay:record.overlay,
+          measurements:record.measurements,screening:record.screening,risk:record.risk,
+          located:record.located,visual:record.visual,originalExt},
+        image_path:path,created_at:new Date(record.createdAt).toISOString()
+      }).select().single();
+      if(result.error)throw result.error;
+      data=result.data;
+    } catch(error) {
+      if(uploaded.length)await bucket.remove(uploaded);
       throw error;
     }
     return { ...record, id: data.id, userId: user.id };
@@ -102,16 +119,28 @@
         device:row.device, algorithmVersion:row.algorithm_version,
         imagePath: row.image_path, captureConditions:row.capture_conditions,
         member: row.analysis_report?.member ?? "我自己", diary: row.analysis_report?.diary,
+        visual:row.analysis_report?.visual,
+        originalPath:!link && ["png","jpeg","webp"].includes(row.analysis_report?.originalExt)
+          ? row.image_path+".original."+row.analysis_report.originalExt : null,
         overlay: row.analysis_report?.overlay, measurements: row.analysis_report?.measurements,
         screening: row.analysis_report?.screening, risk: row.analysis_report?.risk, located:row.analysis_report?.located
       };
     }));
   }
+  async function originalURL(path) {
+    const user=await getUser();
+    if(!user || !path.startsWith(user.id+"/") || !/\.original\.(jpeg|png|webp)$/.test(path))throw Error("無法讀取原檔");
+    const {data,error}=await getClient().storage.from("eye-images").createSignedUrl(path,60);
+    if(error)throw error;
+    return data.signedUrl;
+  }
   async function deleteRecord(id) {
     const db = getClient();
-    const { data, error } = await db.from("eye_records").select("image_path").eq("id", id).single();
+    const { data, error } = await db.from("eye_records").select("image_path, originalExt:analysis_report->>originalExt").eq("id", id).single();
     if (error) throw error;
-    const { error: removeError } = await db.storage.from("eye-images").remove([data.image_path]);
+    const paths=[data.image_path];
+    if(["jpeg","png","webp"].includes(data.originalExt))paths.push(data.image_path+".original."+data.originalExt);
+    const { error: removeError } = await db.storage.from("eye-images").remove(paths);
     if (removeError) throw removeError;
     const { error: deleteError } = await db.from("eye_records").delete().eq("id", id);
     if (deleteError) throw deleteError;
@@ -169,5 +198,5 @@
   function isConfigured() {
     return Boolean(window.supabase && window.COLORSAFE_SUPABASE_URL && window.COLORSAFE_SUPABASE_ANON_KEY);
   }
-  window.ColorSafeStorage = { sharingNow, syncSharingClock, getClient, addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
+  window.ColorSafeStorage = { originalURL, sharingNow, syncSharingClock, getClient, addRecord, getRecords, deleteRecord, clearRecords, signUp, signIn, signInGoogle, signOut, onAuthStateChange, isConfigured };
 })();
