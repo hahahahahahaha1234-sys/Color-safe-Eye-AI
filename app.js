@@ -216,6 +216,7 @@
     }catch(e){console.warn("Preview landmarks unavailable",e);}
   }
   function updateReport(record, records) {
+    care.renderAdvice($("easy-advice"),record);
     const m = record.measurements || {};
     const fmt = v => Number.isFinite(v) ? v.toFixed(2) : "無有效數值";
     const quality = String(record.quality || "未記錄");
@@ -778,6 +779,7 @@
       if(key!=="report" && $("local-screening")) {
         ImageReview.close();
         $("open-database").onclick=null;
+        $("easy-advice").replaceChildren();
         $("quality-tips").textContent="";
         $("local-screening").remove();
         $("report-trend").replaceChildren();

@@ -139,8 +139,43 @@ window.ColorCare = (() => {
     temp = temp.filter((r) => r.id !== id);
     if ($("keep").checked) await local("delete", id);
   }
+  // A diary-based action reminder, never a diagnosis from image colour.
+  const symptoms=["沒有不舒服","眼睛紅","流眼淚","疼痛","乾澀","看不清楚","眼睛癢","怕光",
+    "突然視力下降或看不見","劇烈眼痛","眼睛受重傷或化學品入眼","眼白明顯發黃"];
+  const conditionsList=["黃疸","急性結膜炎","針眼","白內障","角膜老年環"];
+  function advice(record){
+    const d=record.diary||{};
+    const reported=Array.isArray(d.symptoms)?d.symptoms:[];
+    const has=name=>reported.includes(name);
+    const diagnoses=conditionsList.filter(name=>Array.isArray(d.diagnoses)&&d.diagnoses.includes(name));
+    const result=(tone,title,message)=>({tone,title,message,diagnoses});
+    if(has("突然視力下降或看不見")||has("劇烈眼痛")||has("眼睛受重傷或化學品入眼")||
+        (has("眼睛紅")&&(has("怕光")||has("看不清楚"))))
+      return result("red","緊急｜立即就醫","如有這些症狀，請立即前往急診，不要等待拍照或分析。");
+    if(has("眼白明顯發黃")||has("疼痛")||has("看不清楚")||has("怕光"))
+      return result("yellow","建議今天就醫","請儘快就醫評估。若突然看不清楚或劇烈眼痛，請立即前往急診。");
+    if(reported.some(s=>s!==symptoms[0]&&symptoms.includes(s)))
+      return result("yellow","建議就醫","有眼部不適，建議安排眼科檢查。");
+    if(diagnoses.length)return result("yellow","請依醫囑追蹤","已填寫診斷，請依醫師建議回診。");
+    if(reported.length===1&&has(symptoms[0])){
+      if(!trendMeasurement(record)||record.risk?.startsWith?.("黃色")||record.risk?.startsWith?.("紅色"))
+        return result("neutral","無法確認","這次影像有待確認。若有不適，請就醫評估。");
+      return result("green","自述無不適","請繼續留意眼睛的變化。沒有不適仍不能排除眼疾。");
+    }
+    return result("neutral","尚未填寫症狀","拍攝時可在眼睛日記勾選症狀。照片無法判定是否健康。");
+  }
+  function renderAdvice(host,record){
+    const result=advice(record);
+    const card=node("div",null,"action-card");
+    card.dataset.tone=result.tone;
+    card.append(node("h3",result.title),node("p",result.message));
+    host.replaceChildren(node("h3",result.diagnoses.length?"自填醫師診斷":"未填寫醫師診斷"));
+    if(result.diagnoses.length)host.append(node("p",result.diagnoses.join("、"),"diagnosis-list"));
+    host.append(card,node("small","依當時填寫的日記提醒，照片無法診斷疾病。"));
+  }
   function diary() {
     return {
+      diagnoses: [...$("known-conditions").querySelectorAll(":checked")].map(el=>el.value),
       symptoms: [...$("symptoms").querySelectorAll(":checked")].map(
         (el) => el.value,
       ),
@@ -153,6 +188,7 @@ window.ColorCare = (() => {
     const d = r.diary;
     return (
       [
+        Array.isArray(d?.diagnoses)&&d.diagnoses.length ? "自填醫師診斷："+conditionsList.filter(name=>d.diagnoses.includes(name)).join("、") : "",
         Array.isArray(d?.symptoms) ? d.symptoms.join("、") : "",
         d?.side,
         d?.onset,
@@ -167,7 +203,9 @@ window.ColorCare = (() => {
       .querySelectorAll("input")
       .forEach((el) => (el.checked = false));
     $("side").value = $("onset").value = $("memo").value = "";
-    $("diary").open = false;
+    $("known-conditions").querySelectorAll("input").forEach(el=>el.checked=false);
+    $("diary-warning").textContent="";
+    $("diary").open = document.body.classList.contains("easy");
   }
   function saved(r) {
     $("save-result").textContent =
@@ -176,9 +214,11 @@ window.ColorCare = (() => {
       date(r.createdAt) +
       "。" +
       (user ? "已儲存至雲端帳號 "+user.email+"。" : note()) +
-      (r.visual?.manual ? " 手動框選，未量測。" : trendMeasurement(r) ? " 已納入「"+seriesLabel(r)+"」趨勢。" : " 已保留照片，本次沒有完整趨勢數值。"+(r.visual?.issues||[]).join("。")) +
+      (document.body.classList.contains("easy") ? "" : r.visual?.manual ? " 手動框選，未量測。" : trendMeasurement(r) ? " 已納入「"+seriesLabel(r)+"」趨勢。" : " 已保留照片，本次沒有完整趨勢數值。"+(r.visual?.issues||[]).join("。")) +
       " 照片無法排除疾病。";
-    speak("照片已儲存。");
+    const reminder=advice(r);
+    if(reminder.tone==="red")$("save-result").textContent=reminder.message+" 照片已儲存。";
+    speak("照片已儲存。"+(reminder.tone==="red"?reminder.message:""));
   }
   let lastPoint,
     start,
@@ -417,16 +457,13 @@ window.ColorCare = (() => {
     $("visit").onclick = () => openReview("visit");
     $("clinics").onclick = () => $("nearby-eye-clinics").click();
     $("auto").onchange = stop;
-    for (const name of [
-      "沒有不舒服",
-      "眼睛紅",
-      "流眼淚",
-      "疼痛",
-      "乾澀",
-      "看不清楚",
-      "眼睛癢",
-      "怕光",
-    ]) {
+    for(const name of conditionsList){
+      const label=node("label"),box=node("input");
+      box.type="checkbox";box.value=name;
+      label.append(box,name);
+      $("known-conditions").append(label);
+    }
+    for (const name of symptoms) {
       const label = node("label"),
         box = node("input");
       box.type = "checkbox";
@@ -442,6 +479,13 @@ window.ColorCare = (() => {
       label.append(box, name);
       $("symptoms").append(label);
     }
+    $("symptoms").onchange=()=>{
+      const result=advice({diary:diary()});
+      const warning=$("diary-warning");
+      warning.textContent=["red","yellow"].includes(result.tone)?result.title+"。"+result.message:"";
+      warning.dataset.tone=result.tone;
+      if(warning.textContent)speak(warning.textContent);
+    };
     let size = Number(prefs.getItem("care-size")) || 18;
     function resize(delta) {
       size = Math.max(16, Math.min(32, size + delta));
@@ -452,6 +496,7 @@ window.ColorCare = (() => {
     }
     function easyMode(on) {
       document.body.classList.toggle("easy",on);
+      if(on)$("diary").open=true;
       $("easy").setAttribute("aria-pressed",String(on));
       $("easy").textContent=on ? "回到標準模式" : "簡易模式";
       prefs.setItem("easy",on ? "1" : "0");
@@ -969,6 +1014,7 @@ window.ColorCare = (() => {
     if (full) {
       const data = node("details");
       data.open = mode !== "personal" || full === "compare";
+      data.className="measurement-details";
       const values=trendMeasurement(r);
       data.append(node("summary",values
         ? seriesLabel(r)+" · 眼白 a* "+fmt(values.scleraRed)+" ／ b* "+fmt(values.scleraYellow)
@@ -1153,7 +1199,9 @@ window.ColorCare = (() => {
       host.append(empty);
       return;
     }
-    trend(host);
+    const charts=node("div",null,"review-charts");
+    trend(charts);
+    host.append(charts);
     if (visible.length > 1) {
       const choices = visible.map((r, i) => [i, date(r.createdAt)]);
       const left = select("第一張照片", choices),
@@ -1216,7 +1264,7 @@ window.ColorCare = (() => {
     account,
     members,
     setPhoto,
-    trend,seriesLabel,trendMeasurement,
+    trend,seriesLabel,trendMeasurement,advice,renderAdvice,
     member,
     diary,
     summary,

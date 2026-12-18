@@ -18,14 +18,14 @@
   <script src="analysis.js?v=refTab3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
-  <link rel="stylesheet" href="ocean.css?v=refTab3">
+  <link rel="stylesheet" href="ocean.css?v=easy2">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=series1" defer></script>
+  <script src="care.js?v=easy2" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
   <script src="reference-config.js" defer></script>
   <script src="modules/references.js?v=series1" defer></script>
-  <script src="app.js?v=series1" defer></script>
+  <script src="app.js?v=easy2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -204,6 +204,7 @@
       <div class="analysis-layout">
         <div class="panel">
           <h3>影像輸入</h3>
+          <p class="urgent-note">若突然看不見、劇烈眼痛或眼睛受重傷，請立即前往急診，不要等待拍照。</p>
           <div class="care" id="assist">
             <strong id="subject"></strong><p class="save-note"></p>
             <label><input id="voice" type="checkbox"> 語音引導</label>
@@ -272,8 +273,14 @@
             <p id="original-note"></p>
           </section>
           <details id="diary" class="care box">
-            <summary>今天眼睛舒服嗎？（可略過）</summary>
+            <summary>眼睛日記｜症狀與醫師診斷（可略過）</summary>
+            <p>今天眼睛舒服嗎？</p>
             <div id="symptoms"></div>
+            <p id="diary-warning" role="alert"></p>
+            <details><summary>醫師已診斷的疾病（選填）</summary>
+              <p>僅勾選醫師已告知的診斷。內容隨日記保存，授權分享紀錄時可供醫師查看。</p>
+              <div id="known-conditions"></div>
+            </details>
             <label>哪一眼？ <select id="side"><option value="">未指定</option><option>左眼</option><option>右眼</option><option>雙眼</option></select></label>
             <label>何時開始？ <select id="onset"><option value="">不確定</option><option>今天</option><option>昨天</option><option>好幾天前</option></select></label>
             <label>補充說明（可用手機鍵盤語音輸入）<textarea id="memo" maxlength="300"></textarea></label>
@@ -301,6 +308,13 @@
 
     <section id="report" class="page-section soft-section">
       <a class="text-link" href="#history">← 返回歷史紀錄</a>
+      <section class="easy-only report-head" aria-label="簡易報告">
+        <h2>疾病與就醫提醒</h2>
+        <div id="easy-advice"></div>
+        <p>若目前突然看不見、劇烈眼痛或眼睛受重傷，請立即前往急診。</p>
+        <a class="btn btn-primary" href="#health">查看就醫資訊</a>
+      </section>
+      <div class="full-report">
       <header class="report-head">
         <p class="eyebrow">OCULAR IMAGE ANALYSIS REPORT</p>
         <h2>眼部影像分析報告</h2>
@@ -347,6 +361,7 @@
       </div>
       <h3 class="subheading"><span>05</span> 健康提醒與報告說明</h3>
       <div class="notice-card"><strong>影像分析無法取代眼科診察</strong><p>若有眼痛、突然視力下降或眼部外傷，請儘速就醫。眼白明顯發黃亦應就醫評估。</p><p>本系統僅提供眼部影像特徵量化與個人影像紀錄，不提供疾病診斷、篩檢或風險評估。影像色彩可能受到裝置、光線、曝光、反光及拍攝條件影響。如有眼部不適或健康疑慮，請尋求眼科專業評估。</p></div>
+    </div>
     <div class="panel"><a class="btn btn-primary" href="#feedback">填寫使用體驗回饋</a></div>
     </section>
 
@@ -367,8 +382,9 @@
           <a class="btn btn-outline" href="#history">返回歷史紀錄</a>
         </div>
       </div>
+      <p class="easy-only">簡易模式不顯示比對數值和圖表，請切換到標準模式查看。</p>
       <h3 class="subheading">資料來源與比對結果</h3>
-      <p>實線為個人紀錄，虛線為資料庫中位數。僅一筆時顯示單點。照明、設備與取景都會影響結果，統計範圍不代表健康標準或疾病機率。</p>
+      <p class="reference-legend">實線為個人紀錄，虛線為資料庫中位數。僅一筆時顯示單點。照明、設備與取景都會影響結果，統計範圍不代表健康標準或疾病機率。</p>
       <div id="reference-cards"></div>
     </section>
 

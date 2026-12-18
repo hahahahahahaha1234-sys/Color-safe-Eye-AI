@@ -349,3 +349,19 @@ input::file-selector-button {background:var(--sea);border:0;color:var(--ink);cur
 #reference-cards svg {width:100%;display:block;background:white;border-radius:10px;margin:.6em 0}
 #reference-cards details {margin:.5em 0}
 #reference-cards summary {cursor:pointer;color:var(--teal-dark)}
+
+/* Keep the original report and charts available when leaving easy mode. */
+body:not(.easy) .easy-only,
+.easy :is(.full-report,.review-charts,.measurement-details,.reference-legend,#reference-cards article>div,#sample-list,#csv) {display:none!important}
+#known-conditions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr));gap:.5em;margin-block:1em}
+#known-conditions label {display:flex;align-items:center;gap:.45em}
+#diary-warning:empty {display:none}
+.action-card,#diary-warning:not(:empty),.urgent-note {padding:1em;border-radius:14px;margin:1em 0;border-left:6px solid var(--signal,#627371);background:var(--tint,#f1f4f3)}
+.action-card[data-tone=red],#diary-warning[data-tone=red],.urgent-note {--signal:#a12828;--tint:#fff1ef}
+.action-card[data-tone=yellow],#diary-warning[data-tone=yellow] {--signal:#865900;--tint:#fff6d8}
+.action-card[data-tone=green] {--signal:#236647;--tint:#e5f5eb}
+.action-card h3 {color:var(--signal,#384b49);font-size:1.35rem;margin:0}
+.action-card h3::before {content:"";display:inline-block;width:.76em;height:.76em;background:currentColor;border-radius:50%;margin-right:.45em}
+.action-card p {margin:.55em 0 0}
+#easy-advice .diagnosis-list {font-size:1.4rem;font-weight:700;color:var(--ink)}
+.easy #report .report-head {max-width:740px;margin-inline:auto}
