@@ -26,6 +26,9 @@ async function markImage(src){
  if(!bothInFrame(analyzer,lm))return src;
  analyzer.drawEyeRegions(lm);c.getContext("2d").drawImage(overlay,0,0);return c.toDataURL("image/jpeg",.9);
 }
+function colourFlags(a,b){
+ return {red:Number.isFinite(a)&&a>42,yellow:Number.isFinite(b)&&b>12};
+}
 async function createRecord(imageData,sourceName,options={}){
  const {balance,manual}=options;
  const image=new Image();image.src=imageData;await image.decode();
@@ -134,8 +137,8 @@ async function createRecord(imageData,sourceName,options={}){
  new EyeAnalyzer(crop,overlay).drawEyeRegions(mapped);
  record.overlay=overlay.toDataURL("image/png");
  record.located=true;
- if(good){if(s.bStar>12)record.screening["黃疸"]="未校色黃色特徵超過實驗門檻，需重拍確認";if(s.aStar>42)record.screening["急性結膜炎"]="未校色紅色特徵超過實驗門檻，需重拍確認";if(s.bStar>12||s.aStar>42)record.risk="黃色｜色彩特徵提示，尚未校色";}
+ if(good){const flags=colourFlags(s.aStar,s.bStar);if(flags.yellow)record.screening["黃疸"]="未校色黃色特徵超過實驗門檻，需重拍確認";if(flags.red)record.screening["急性結膜炎"]="未校色紅色特徵超過實驗門檻，需重拍確認";if(flags.yellow||flags.red)record.risk="黃色｜色彩特徵提示，尚未校色";}
  return record;
 }
-window.ColorSafeAnalysis={bothInFrame,fileToDataURL,createRecord,markImage};
+window.ColorSafeAnalysis={colourFlags,bothInFrame,fileToDataURL,createRecord,markImage};
 })();

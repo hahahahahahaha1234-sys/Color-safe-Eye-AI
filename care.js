@@ -139,39 +139,82 @@ window.ColorCare = (() => {
     temp = temp.filter((r) => r.id !== id);
     if ($("keep").checked) await local("delete", id);
   }
-  // A diary-based action reminder, never a diagnosis from image colour.
   const symptoms=["沒有不舒服","眼睛紅","流眼淚","疼痛","乾澀","看不清楚","眼睛癢","怕光",
     "突然視力下降或看不見","劇烈眼痛","眼睛受重傷或化學品入眼","眼白明顯發黃"];
   const conditionsList=["黃疸","急性結膜炎","針眼","白內障","角膜老年環"];
+  // Photo findings are experimental colour observations. They can prompt
+  // confirmation, but cannot exclude disease or override urgent symptoms.
+  function photoFinding(record){
+    const m=trendMeasurement(record),v=record.visual;
+    if(!m||!record.located||v?.exposed===false||v?.pixels?.adequate===false||
+      record.measurements?.leftEye?.reliable===false||record.measurements?.rightEye?.reliable===false)
+      return null;
+    const {red,yellow}=ColorSafeAnalysis.colourFlags(m.scleraRed,m.scleraYellow);
+    const basis=v?.balance?.kind==="rgbw"?"貼紙校色後":v?.balance?.kind?"白平衡調整後":"原色";
+    const text=red&&yellow?"眼白偏紅、偏黃":red?"眼白偏紅":yellow?"眼白偏黃":"眼白紅、黃特徵未超過研究門檻";
+    return {red,yellow,text:basis+"照片｜"+text};
+  }
   function advice(record){
     const d=record.diary||{};
     const reported=Array.isArray(d.symptoms)?d.symptoms:[];
     const has=name=>reported.includes(name);
     const diagnoses=conditionsList.filter(name=>Array.isArray(d.diagnoses)&&d.diagnoses.includes(name));
-    const result=(tone,title,message)=>({tone,title,message,diagnoses});
+    const photo=photoFinding(record);
+    const result=(tone,title,message)=>({tone,title,message,diagnoses,photo});
     if(has("突然視力下降或看不見")||has("劇烈眼痛")||has("眼睛受重傷或化學品入眼")||
         (has("眼睛紅")&&(has("怕光")||has("看不清楚"))))
       return result("red","緊急｜立即就醫","如有這些症狀，請立即前往急診，不要等待拍照或分析。");
     if(has("眼白明顯發黃")||has("疼痛")||has("看不清楚")||has("怕光"))
       return result("yellow","建議今天就醫","請儘快就醫評估。若突然看不清楚或劇烈眼痛，請立即前往急診。");
+    if(photo?.yellow||photo?.red){
+      const steps=[];
+      if(photo.yellow)steps.push("若肉眼也看見眼白發黃，請今天就醫。");
+      if(photo.red)steps.push("若眼紅伴視力改變或怕光，請立即前往急診。眼紅持續請看眼科。");
+      if(reported.some(s=>s!==symptoms[0]&&symptoms.includes(s)))steps.push("已有不適，建議就醫。");
+      return result("yellow","請確認眼白顏色",steps.join("")+"光線可能造成色偏，請在均勻光線下確認。");
+    }
     if(reported.some(s=>s!==symptoms[0]&&symptoms.includes(s)))
       return result("yellow","建議就醫","有眼部不適，建議安排眼科檢查。");
     if(diagnoses.length)return result("yellow","請依醫囑追蹤","已填寫診斷，請依醫師建議回診。");
-    if(reported.length===1&&has(symptoms[0])){
-      if(!trendMeasurement(record)||record.risk?.startsWith?.("黃色")||record.risk?.startsWith?.("紅色"))
-        return result("neutral","無法確認","這次影像有待確認。若有不適，請就醫評估。");
-      return result("green","自述無不適","請繼續留意眼睛的變化。沒有不適仍不能排除眼疾。");
-    }
-    return result("neutral","尚未填寫症狀","拍攝時可在眼睛日記勾選症狀。照片無法判定是否健康。");
+    if(!photo)return result("neutral","照片無法判讀","請讓雙眼完整入鏡，在均勻光線下重拍。有不適請直接就醫。");
+    if(record.risk?.startsWith?.("黃色")||record.risk?.startsWith?.("紅色"))
+      return result("neutral","影像待確認","原始紀錄有警示，請確認實際眼部狀況。有不適請就醫。");
+    if(reported.length===1&&has(symptoms[0]))
+      return result("green","自述無不適","請持續留意變化，照片無法排除眼疾。");
+    return result("neutral","尚未確認就醫急迫性","照片只反映顏色。請確認目前有沒有不適。");
   }
   function renderAdvice(host,record){
     const result=advice(record);
     const card=node("div",null,"action-card");
     card.dataset.tone=result.tone;
     card.append(node("h3",result.title),node("p",result.message));
-    host.replaceChildren(node("h3",result.diagnoses.length?"自填醫師診斷":"未填寫醫師診斷"));
-    if(result.diagnoses.length)host.append(node("p",result.diagnoses.join("、"),"diagnosis-list"));
-    host.append(card,node("small","依當時填寫的日記提醒，照片無法診斷疾病。"));
+    host.replaceChildren(node("h3",result.photo?.text||"缺少有效眼白影像"));
+    if(result.diagnoses.length)host.append(node("p","自填醫師診斷："+result.diagnoses.join("、"),"diagnosis-list"));
+    host.append(card);
+    if(result.tone!=="red"){
+      const prompt=node("div");
+      prompt.append(node("strong","現在有以下情況嗎？"),node("p","點選查看就醫提醒，不會修改歷史紀錄。"));
+      const answers=["突然視力下降或看不見","劇烈眼痛","眼睛受重傷或化學品入眼"];
+      if(result.photo?.red)answers.push("眼紅且怕光或視力改變");
+      if(result.photo?.yellow)answers.push("眼白明顯發黃");
+      const response=node("div");
+      response.setAttribute("role","alert");
+      for(const answer of answers){
+        const btn=button(answer,()=>{
+          const symptoms=answer==="眼紅且怕光或視力改變"?["眼睛紅","怕光"]:[answer];
+          const next=advice({diary:{symptoms}});
+          if(response.dataset.tone==="red")return;
+          response.className="action-card";
+          response.dataset.tone=next.tone;
+          response.replaceChildren(node("h3",next.title),node("p",next.message));
+          speak(next.title+"。"+next.message);
+        });
+        btn.className="btn btn-outline";
+        prompt.append(btn);
+      }
+      host.append(prompt,response);
+    }
+    host.append(node("small","影像門檻僅供研究，不能用來確診或排除疾病。"));
   }
   function diary() {
     return {
@@ -218,7 +261,8 @@ window.ColorCare = (() => {
       " 照片無法排除疾病。";
     const reminder=advice(r);
     if(reminder.tone==="red")$("save-result").textContent=reminder.message+" 照片已儲存。";
-    speak("照片已儲存。"+(reminder.tone==="red"?reminder.message:""));
+    if(reminder.tone==="yellow")$("save-result").textContent+=" "+(reminder.photo?.text||"")+" "+reminder.title+"。"+reminder.message;
+    speak("照片已儲存。"+(["red","yellow"].includes(reminder.tone)?reminder.message:""));
   }
   let lastPoint,
     start,
