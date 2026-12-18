@@ -48,7 +48,7 @@ with sync_playwright() as w:
  p.click('#take-photo')
  p.click('#diary summary');p.click('#symptoms label:nth-child(2)')
  p.fill('#memo','test<script>')
- p.evaluate("""ColorSafeAnalysis.createRecord=async imageData=>({createdAt:Date.now(),imageData,quality:'通過測試',measurements:{scleraRed:5,scleraYellow:6}})""")
+ p.evaluate("""ColorSafeAnalysis.createRecord=async imageData=>({createdAt:Date.now(),imageData,quality:'通過測試',calibration:'未校色',measurements:{scleraRed:5,scleraYellow:6}})""")
  p.click('#analyze-image');p.wait_for_selector('#page-saved:visible');check()
  p.click('#see-last');p.wait_for_selector('#timeline img');check()
  assert 'test<script>' in p.inner_text('#timeline')

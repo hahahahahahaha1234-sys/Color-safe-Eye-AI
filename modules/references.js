@@ -16,8 +16,9 @@
     if(!record.located || v.manual)return {};
     const values={brightness:v.brightness,clipped:v.clipped};
     if(record.quality?.startsWith("通過") && m.leftEye?.reliable && m.rightEye?.reliable){
-      values.aStar=m.scleraRed;
-      values.bStar=m.scleraYellow;
+      const color=v.balance?.kind ? v.processed && v.adjusted : {a:m.scleraRed,b:m.scleraYellow};
+      values.aStar=color?.a;
+      values.bStar=color?.b;
     }
     return values;
   }

@@ -371,7 +371,7 @@
         const title = document.createElement("h3");
         title.textContent = new Date(record.createdAt).toLocaleString("zh-TW");
         const p = document.createElement("p");
-        p.textContent = record.member+" · "+care.summary(record);
+        p.textContent = record.member+" · "+care.seriesLabel(record)+" · "+care.summary(record);
         const del = document.createElement("button");
         del.className = "btn btn-light"; del.textContent = "刪除此紀錄";
         del.addEventListener("click", async () => {
@@ -750,14 +750,14 @@
         if(ticket!==databaseRequest || owner!==currentUser?.id || member!==care.member())return;
         const list=all.filter(r=>r.member===member && Number.isFinite(r.createdAt)).sort((a,b)=>b.createdAt-a.createdAt);
         for(const [i,r] of list.entries()){
-          picker.add(new Option(new Date(r.createdAt).toLocaleString("zh-TW",{hour12:false})+" · "+(r.quality||"未評估"),i));
+          picker.add(new Option(new Date(r.createdAt).toLocaleString("zh-TW",{hour12:false})+" · "+care.seriesLabel(r)+" · "+(r.quality||"未評估"),i));
         }
         picker.disabled=!list.length;
         state.textContent="成員「"+member+"」"+(list.length?" · "+list.length+" 筆紀錄":"尚無紀錄，請先拍攝或上傳雙眼照片。");
         picker.selectedIndex=Math.max(0,list.findIndex(r=>r===selection?.record));
         picker.onchange=()=>{
           const i=picker.selectedIndex;
-          ColorSafeReferences.mount(list[i]||{},i<0?[]:list.slice(i,i+7).reverse());
+          ColorSafeReferences.mount(list[i]||{},i<0?[]:list.slice(i).filter(r=>care.seriesLabel(r)===care.seriesLabel(list[i])).slice(0,7).reverse());
         };
         picker.onchange();
       }catch{

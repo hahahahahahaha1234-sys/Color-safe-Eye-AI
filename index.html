@@ -14,18 +14,18 @@
   <script src="storage.js?v=frame3" defer></script>
   <script src="modules/eye-analyzer.js?v=frame3" defer></script>
   <script src="modules/color-balance.js?v=rgbw1" defer></script>
-  <script src="modules/image-review.js?v=rgbw1" defer></script>
+  <script src="modules/image-review.js?v=series1" defer></script>
   <script src="analysis.js?v=refTab3" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous" async></script>
   <link rel="stylesheet" href="care.css?v=20261216e">
   <link rel="stylesheet" href="ocean.css?v=refTab3">
   <script async crossorigin="anonymous" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="care.js?v=frame3" defer></script>
+  <script src="care.js?v=series1" defer></script>
   <link rel="icon" href="colorsafe-logo.webp" type="image/webp">
   <script src="reminder.js?v=20261216g" defer></script>
   <script src="reference-config.js" defer></script>
-  <script src="modules/references.js?v=refTab3" defer></script>
-  <script src="app.js?v=rgbw1" defer></script>
+  <script src="modules/references.js?v=series1" defer></script>
+  <script src="app.js?v=series1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -208,6 +208,12 @@
             <strong id="subject"></strong><p class="save-note"></p>
             <label><input id="voice" type="checkbox"> 語音引導</label>
             <button id="repeat">再聽一次</button>
+            <div id="guide-options" hidden>
+              <label for="guide-select">朗讀聲音</label>
+              <select id="guide-select" style="width:100%;min-width:0;font:inherit"></select>
+              <small id="guide-current" role="status"></small>
+              <button type="button" id="guide-preview">試聽聲音</button>
+            </div>
             <p id="voice-unavailable" hidden>此瀏覽器不支援朗讀，請依畫面文字作答。</p>
           </div>
           <div class="care" id="camera-guide">
@@ -224,7 +230,7 @@
           <input id="image-upload" type="file" accept="image/jpeg,image/png,image/webp">
           <section id="image-tools" class="care box" hidden>
             <h3>影像調整與保存</h3>
-            <p>可以直接儲存。需要改善色偏時，再選擇以下方式。</p>
+            <p>不需貼紙也能儲存。有效數值會加入未校色折線圖，與校色紀錄分開。</p>
             <button type="button" id="use-rgbw" class="btn btn-outline">照片含 RGBW 貼紙？開始校色</button>
             <label>調整方式
               <select id="balance-mode">
@@ -321,7 +327,7 @@
         <div class="metric-card"><span>虹膜周邊色彩特徵</span><strong id="iris-color"></strong><small>虹膜外圈與內圈 ROI<br>亮度差 ΔL*</small></div>
       </div>
       <h4 class="compare-title">影像前後對照</h4>
-      <p>點選影像可放大。主報告、左右眼數值與歷史趨勢均使用未調色的影像。定位線和取樣標記不代表校色。</p>
+      <p>點選影像可放大。主報告與左右眼數值使用原色。歷史趨勢依調色方式分組，調色組使用調整後的量測值。定位線和取樣標記不代表校色。</p>
       <div id="report-photo"></div>
       <h3 class="subheading"><span>03</span> 左右眼數據比較</h3>
       <div class="panel">
@@ -354,7 +360,7 @@
         <select aria-label="比對紀錄" id="reference-record" disabled></select>
         <h3>資料庫比對隱私聲明</h3>
         <p>按下「開始比對」才會下載已設定的研究統計資料。來源網站可看到 IP 位址等連線資訊。比對在本機完成，不會將照片、帳號或量測值傳給研究資料庫。</p>
-        <p>只使用所選成員截至該筆紀錄的最近 7 筆資料。取消勾選或離開分頁會清除比對結果，不影響原始紀錄。</p>
+        <p>只使用所選成員截至該筆紀錄、同一校色類別的最近 7 筆資料。亮度與曝光採原始照片數值。取消勾選或離開分頁會清除比對結果，不影響原始紀錄。</p>
         <label class="reference-accept"><input type="checkbox" autocomplete="off" id="reference-consent">我已閱讀並同意本次資料庫比對隱私聲明</label>
         <div class="reference-actions">
           <button class="btn btn-primary" type="button" id="compare-references" disabled>開始比對</button>

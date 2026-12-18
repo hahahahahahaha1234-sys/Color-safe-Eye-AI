@@ -272,7 +272,7 @@ window.ImageReview=(()=>{
     if(v.roi && r.located && src)panel.append(element("p","綠色為鞏膜取樣，金色為瞳孔中心估計區，藍色為虹膜內外圈。取樣範圍不代表量測一定有效。"));
     if(v.adjusted && v.processed && v.balance){
       const a=v.adjusted;
-      panel.append(element("p","調整後重新量測（僅供對照）｜鞏膜 b* "+fmt(a.b)+"、a* "+fmt(a.a)+"，瞳孔 L* "+fmt(a.pupil)+"，虹膜 ΔL* "+fmt(a.ring)+"。未用於疾病判斷或趨勢。"));
+      panel.append(element("p","調整後重新量測（僅供對照）｜鞏膜 b* "+fmt(a.b)+"、a* "+fmt(a.a)+"，瞳孔 L* "+fmt(a.pupil)+"，虹膜 ΔL* "+fmt(a.ring)+"。符合品質條件的眼白數值會加入對應的趨勢圖。"));
     }
     if(v.balance?.kind==="rgbw"){
       const info=element("details");

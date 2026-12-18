@@ -176,7 +176,7 @@ window.ColorCare = (() => {
       date(r.createdAt) +
       "。" +
       (user ? "已儲存至雲端帳號 "+user.email+"。" : note()) +
-      (r.visual?.manual ? " 手動框選，未量測。" : r.visual?.issues?.length ? " 已保留照片，本次不納入趨勢。"+r.visual.issues.join("。")+"。" : "") +
+      (r.visual?.manual ? " 手動框選，未量測。" : trendMeasurement(r) ? " 已納入「"+seriesLabel(r)+"」趨勢。" : " 已保留照片，本次沒有完整趨勢數值。"+(r.visual?.issues||[]).join("。")) +
       " 照片無法排除疾病。";
     speak("照片已儲存。");
   }
@@ -187,12 +187,50 @@ window.ColorCare = (() => {
   const sample = document.createElement("canvas");
   sample.width = 32;
   sample.height = 24;
-  function speak(text) {
-    if (!$("voice").checked || !window.speechSynthesis) return;
+  const voiceKey="colorsafe-guide-voice";
+  function guideVoices(){
+    // The browser has no standard gender field. Rank familiar voices by name.
+    function rank(v){
+      const tw=/^zh[-_](?:Hant[-_])?TW/i.test(v.lang);
+      const female=/HsiaoChen|HsiaoYu|Hanhan|Mei.Jia|Meijia|Yating|Xiaoxiao|Ting.?Ting|曉臻|曉雨|美嘉|涵涵|雅婷|女聲|\bfemale\b/i.test(v.name);
+      const male=/YunJhe|Zhiwei|雲哲|志偉|\bmale\b/i.test(v.name);
+      return (female?100:male?-80:0)+(tw?60:0)+(/natural|premium|enhanced|自然|進階/i.test(v.name)?15:0)+(v.localService?5:0);
+    }
+    return (window.speechSynthesis?.getVoices?.()||[])
+      .filter(v=>/^(zh|cmn)([-_]|$)/i.test(v.lang)&&!/(HK|MO|yue)/i.test(v.lang))
+      .sort((a,b)=>rank(b)-rank(a));
+  }
+  function setupVoices(){
+    const synth=window.speechSynthesis;
+    if(!synth || !window.SpeechSynthesisUtterance)return;
+    $("guide-options").hidden=false;
+    const select=$("guide-select");
+    function populate(){
+      const voices=guideVoices(), saved=prefs.getItem(voiceKey);
+      select.replaceChildren(new Option("自動選擇（優先臺灣女聲）",""));
+      for(const v of voices)select.add(new Option(v.name+" · "+v.lang,v.voiceURI));
+      select.value=voices.some(v=>v.voiceURI===saved)?saved:"";
+      $("guide-current").textContent="目前使用 "+(voices.find(v=>v.voiceURI===select.value)?.name||voices[0]?.name||"裝置預設華語語音");
+    }
+    populate();
+    synth.addEventListener?.("voiceschanged",populate);
+    select.onchange=()=>{
+      prefs.setItem(voiceKey,select.value);
+      populate();
+      $("guide-preview").click();
+    };
+    $("guide-preview").onclick=()=>speak("您好，請放輕鬆。看著鏡頭，讓兩隻眼睛都在畫面裡。",true);
+  }
+  function speak(text, preview=false) {
+    if ((!preview&&!$("voice").checked) || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "zh-TW";
-    u.rate = 0.95;
+    const voices=guideVoices(),saved=prefs.getItem(voiceKey);
+    const voice=voices.find(v=>v.voiceURI===saved)||voices[0];
+    const u=new SpeechSynthesisUtterance(text);
+    if(voice)u.voice=voice;
+    u.lang=voice?.lang||"zh-TW";
+    u.rate=0.9;
+    u.pitch=1;
     speechSynthesis.speak(u);
   }
   function promptHint(text) {
@@ -322,6 +360,7 @@ window.ColorCare = (() => {
   }
   function init(callbacks) {
     api = callbacks;
+    setupVoices();
     const back = button("回首頁", () =>
       mode === "clinic" ? openReview("clinic") : api.go("family"),
     );
@@ -930,8 +969,9 @@ window.ColorCare = (() => {
     if (full) {
       const data = node("details");
       data.open = mode !== "personal" || full === "compare";
-      data.append(node("summary",validColor(r)
-        ? "眼白 a* "+fmt(r.measurements.scleraRed)+" ／ b* "+fmt(r.measurements.scleraYellow)
+      const values=trendMeasurement(r);
+      data.append(node("summary",values
+        ? seriesLabel(r)+" · 眼白 a* "+fmt(values.scleraRed)+" ／ b* "+fmt(values.scleraYellow)
         : "量測不足，未納入趨勢"),
         node("p",mode==="personal" ? conditions(r) : details(r),"small-data"));
       card.append(data);
@@ -956,16 +996,47 @@ window.ColorCare = (() => {
     }
     return card;
   }
+  function seriesLabel(r){
+    const kind=r.visual?.balance?.kind;
+    if(kind==="rgbw")return r.visual.balance.reference==="template"?"RGBW 校色（範本估算）":"RGBW 校色";
+    if(kind==="temperature"||kind==="white")return "白平衡調整（未做 RGBW 校色）";
+    if(!kind && r.calibration==="未校色")return "未校色（手機原色）";
+    return "校色狀態未記錄（原始數值）";
+  }
+  function trendMeasurement(r){
+    if(r.visual?.manual || r.located===false || typeof r.quality!=="string" || !r.quality.startsWith("通過"))return null;
+    const v=r.visual;
+    const m=v?.balance?.kind
+      ? v.processed && {scleraRed:v.adjusted?.a,scleraYellow:v.adjusted?.b}
+      : r.measurements;
+    return Number.isFinite(m?.scleraRed)&&Number.isFinite(m?.scleraYellow)?m:null;
+  }
   function trend(host, samples=visible) {
-    const records = samples.filter(validColor).reverse();
-    host.append(node("h2","個人影像趨勢"),
-      node("p","有效量測 "+records.length+" / "+samples.length+
-        " 筆。僅採用品質通過且眼白 a*、b* 齊全的紀錄。亮度與曝光為影像指標，無法代表環境照度。"));
-    if (records.length < 2) {
-      host.append(node("p","至少需要兩筆有效量測才能畫出趨勢。"));
-      return;
+    const groups=new Map();
+    let count=0;
+    for(const r of samples){
+      const measurements=trendMeasurement(r);
+      if(!measurements)continue;
+      const label=seriesLabel(r);
+      if(!groups.has(label))groups.set(label,[]);
+      groups.get(label).push({...r,measurements});
+      count++;
     }
-    const contexts = new Set(records.map(r => JSON.stringify([r.device,r.calibration,r.algorithmVersion])));
+    host.append(node("h2","個人影像趨勢"),
+      node("p","有效量測 "+count+" / "+samples.length+" 筆。未校色也會納入。各組分開繪圖與計算平均，只使用品質通過且眼白 a*、b* 齊全的紀錄。"));
+    if(!count)host.append(node("p","目前沒有可繪圖的有效數值。"));
+    for(const [label,records] of groups){
+      const section=node("section",null,"box");
+      section.append(node("h3",label+" · "+records.length+" 筆"));
+      drawTrend(section,records.sort((a,b)=>a.createdAt-b.createdAt),label);
+      host.append(section);
+    }
+  }
+  function drawTrend(host,records,label){
+    if(records.length===1)host.append(node("p","目前僅一筆，先顯示數值點。同組累積兩筆就會連線。"));
+    const latestValues=records.at(-1).measurements;
+    host.append(node("p","最近一次　a* "+fmt(latestValues.scleraRed)+" ／ b* "+fmt(latestValues.scleraYellow)));
+    const contexts = new Set(records.map(r => JSON.stringify([r.device,r.visual?.balance?.kind,r.visual?.balance?.targets,r.visual?.balance?.value,r.algorithmVersion])));
     if (contexts.size>1) host.append(node("p","裝置、校色或演算法資訊不一致，請先比對拍攝條件。"));
     const earlier = records.slice(0, -1).slice(-14);
     if (earlier.length >= 7 && contexts.size===1) {
@@ -991,12 +1062,12 @@ window.ColorCare = (() => {
     }
     const graph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     graph.setAttribute("viewBox", "0 0 600 150");
-    graph.setAttribute("aria-label", "按時間排列的眼白 a* 和 b* 變化");
+    graph.setAttribute("aria-label", label+"，按時間排列的眼白 a* 和 b* 變化");
     const values = records.flatMap((r) => [
       r.measurements.scleraRed,
       r.measurements.scleraYellow,
     ]);
-    const min = Math.min(...values),
+    const min = Math.min(...values) - (records.length===1 ? 0.5 : 0),
       range = Math.max(1, Math.max(...values) - min);
     graph.setAttribute("role","img");
     for (const y of [10,75,140]) {
@@ -1019,13 +1090,13 @@ window.ColorCare = (() => {
         records
           .map((r, i) =>
             [
-              8 + (i * 584) / (records.length - 1),
+              records.length===1 ? 300 : 8 + (i * 584) / (records.length - 1),
               140 - (r.measurements[key] - min) * 130 / range,
             ].join(","),
           )
           .join(" "),
       );
-      graph.append(line);
+      if(records.length>1)graph.append(line);
       for (let i=0; i<line.points.numberOfItems; i++) {
         const point=line.points.getItem(i);
         const circle=document.createElementNS(graph.namespaceURI,"circle");
@@ -1114,9 +1185,9 @@ window.ColorCare = (() => {
   }
   function download() {
     const lines = [
-      "created_at,sclera_a,sclera_b,pupil_brightness,peri_iris",
+      "created_at,sclera_a,sclera_b,pupil_brightness,peri_iris,trend_group,trend_a,trend_b",
       ...visible.map((r) => {
-        const m = r.measurements || {};
+        const m = r.measurements || {}, trendValues=trendMeasurement(r);
         return [
           new Date(r.createdAt).toISOString(),
           ...[
@@ -1125,6 +1196,7 @@ window.ColorCare = (() => {
             m.pupilBrightness,
             m.periIrisColor,
           ].map((v) => (Number.isFinite(v) ? v : "")),
+          seriesLabel(r), trendValues?.scleraRed??"",trendValues?.scleraYellow??"",
         ].join(",");
       }),
     ];
@@ -1144,7 +1216,7 @@ window.ColorCare = (() => {
     account,
     members,
     setPhoto,
-    trend,
+    trend,seriesLabel,trendMeasurement,
     member,
     diary,
     summary,
